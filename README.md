@@ -2,12 +2,14 @@
 
 Dynamic multi-mic, multi-actor crosstalk, and stereo tape azimuth phase aligner — native **CLAP / VST3 / AUv2 / ARA2 DAW plugins**, Python CLI, and a zero-upload browser Studio (`31.9 KiB` gzipped HTML/JS/CSS) that runs locally without model weights.
 
-**Try it:** [Browser Studio](https://lumonopolis.github.io/phase-match/) · [Showcase Film (40.9 s, audio)](docs/assets/phase-match-showcase.mp4) · [Audio Comparison](docs/assets/showcase-demo.mp3) · [Benchmarks](BENCHMARKS.md)
+**Try it:** [Browser Studio](https://lumonopolis.github.io/phase-match/) · [Watch Film (40.9 s, audio)](https://lumonopolis.github.io/phase-match/showcase/) · [Benchmarks](BENCHMARKS.md)
 
 <p align="center">
-  <a href="docs/assets/phase-match-showcase.mp4">
-    <img src="docs/assets/studio-desktop-boom.png" alt="phase-match browser studio — Moving Boom + Lav — click to watch the 40.90 s showcase film with audio" width="100%" />
+  <a href="https://lumonopolis.github.io/phase-match/showcase/">
+    <img src="docs/assets/phase-match-showcase.webp" alt="phase-match browser studio — animated preview of moving boom + lavalier, 2-actor multi-mic crosstalk, and stereo tape azimuth — click to watch full film with audio" width="100%" />
   </a>
+  <br />
+  <em>Silent preview — <a href="https://lumonopolis.github.io/phase-match/showcase/">click to watch the full 40.9 s film with audio</a> · <a href="https://lumonopolis.github.io/phase-match/">Open Studio</a></em>
 </p>
 
 When an actor walks under a boom mic, turns their head near reflective walls, shares a scene with other lavalier mics, or plays back off a drifting stereo tape deck, static delay plugins leave metallic comb filtering, phaser sweeps, crosstalk pull, and collapsed mono highs. Commercial dynamic aligners cost `$399` (Sound Radix Auto-Align Post 2) to `$1,199` (iZotope RX Advanced Azimuth). `phase-match` tracks continuous sub-sample delay `tau(t)`, polarity, and **time-varying unit-magnitude spectral allpass phase `Delta phi(t, f)`** in `< 0.3 s` per 10 s `48 kHz` clip on CPU, runs live or non-destructively via ARA2 in REAPER, and exports DAW-ready `48 kHz 24-bit` WAVs with exact `uint64` BWF `bext` `TimeReference`.

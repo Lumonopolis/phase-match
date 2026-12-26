@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>phase-match — 40.9 s Studio Showcase (with Audio)</title>
+    <meta name="description" content="Watch phase-match lock a moving actor's boom + lavalier phase, align a 2-actor crosstalk scene, and restore drifting stereo tape azimuth in mono." />
+    <meta property="og:type" content="video.other" />
+    <meta property="og:title" content="phase-match — 40.9 s Studio Showcase (with Audio)" />
+    <meta property="og:image" content="https://lumonopolis.github.io/phase-match/showcase/poster.png" />
+    <style>
+      :root { --bench: #8e918c; --alu-hi: #e4e6e2; --alu-lo: #c4c8c2; --ink: #1e201f; --muted: #4b4f4b; --signal: #e4572e; --rule: rgba(0,0,0,.2); }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { min-height: 100svh; background: var(--bench); color: var(--ink); font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; padding: 24px 16px 40px; }
+      main { width: 100%; max-width: 1080px; border-radius: 10px; background: linear-gradient(180deg, var(--alu-hi), var(--alu-lo)); padding: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 18px 40px rgba(0,0,0,.28); }
+      header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); margin-bottom: 16px; }
+      h1 { font-size: clamp(19px, 2.8vw, 24px); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+      nav { display: flex; flex-wrap: wrap; gap: 10px; }
+      a.btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 4px; border: 1px solid #222423; text-decoration: none; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); background: rgba(255,255,255,.45); }
+      a.btn.primary { background: var(--signal); border-color: #b53d1b; color: #fff; }
+      .frame { width: 100%; aspect-ratio: 16 / 9; background: #0a0c0c; border-radius: 6px; padding: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 2px 6px rgba(0,0,0,.35); }
+      video { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 3px; }
+      footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+      footer a { color: var(--ink); font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>PHASE-MATCH · Showcase Film</h1>
+        <nav aria-label="Links">
+          <a class="btn primary" href="../">Open Studio</a>
+          <a class="btn" href="https://github.com/Lumonopolis/phase-match">GitHub</a>
+        </nav>
+      </header>
+      <div class="frame">
+        <video id="showcase-video" controls playsinline preload="metadata" poster="./poster.png" width="1280" height="720">
+          <source src="./showcase.mp4" type="video/mp4" />
+        </video>
+      </div>
+      <footer>
+        <span>40.9 s with audio — moving boom + lavalier turn, 2-actor multi-mic crosstalk scene, and stereo tape azimuth restoration in mono.</span>
+        <a href="./showcase.mp4" download="phase-match-showcase.mp4">Download MP4</a>
+      </footer>
+    </main>
+  </body>
+</html>
