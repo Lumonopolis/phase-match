@@ -1,0 +1,14 @@
+bench/data_cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+dist/
+dist-py/
+*.tgz
+plugin/build/
+*.egg-info/
+python/build/
+python/dist/
+!docs/assets/*.mp3
+!web/public/presets/*.wav

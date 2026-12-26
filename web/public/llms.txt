@@ -1,0 +1,12 @@
+# phase-match
+
+Zero-upload browser Studio (`https://lumonopolis.github.io/phase-match/`), Python/TypeScript library, and native MIT/Apache-2.0 C++17 DAW plugins (`CLAP`, `VST3`, `AUv2`, `ARA2`) for dynamic multi-mic phase alignment, crosstalk-immune multi-actor `1 Boom + N Lavs`, and drifting stereo tape azimuth restoration.
+
+- Repository: https://github.com/Lumonopolis/phase-match
+- Browser Studio: https://lumonopolis.github.io/phase-match/
+- Pure acoustic-physics DSP (zero ML weights, 100% CPU, `< 1e-10` Python <-> TS parity)
+- Regularized coherence-weighted GCC-PHAT + Viterbi DP + cubic Whittaker spline + 16-tap Kaiser-sinc fractional delay + time-varying unit-magnitude spectral allpass phase `Delta phi(t, f)`
+- Native C++17 CLAP/VST3/AUv2/ARA2 plugins verified live in REAPER 7.79 (`134.13 dB` SNR, real-time `OnlinePhaseAligner` insert + 0-latency ARA2 timeline renderer + CoreGraphics Delay/Comb visualizer)
+- Exact `uint64`/`BigInt` BWF `bext` `TimeReference` preservation across Python CLI (`align`, `multimic`, `azimuth`, `batch`), TypeScript core, and Browser Studio exports
+- Browser controls: `SOURCE` selects the recording, `MONITOR` compares unaligned, static, and aligned playback; the correlation meter and goniometer compare the pre-sum pair (with a 2–12 kHz display band for 48 kHz tape).
+- License: MIT for code, SIL OFL 1.1 for D-DIN fonts, CC-BY 4.0 for AMI & OpenAIR evaluation/demo audio.

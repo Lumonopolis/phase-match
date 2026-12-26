@@ -1,0 +1,961 @@
+{
+  "schema_version": 1,
+  "runner": "playwright",
+  "target": "local-static-dist",
+  "flows": [
+    {
+      "name": "desktop alignment and export",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "route": "/index.html",
+      "input": "mouse and keyboard",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Open Studio with Boom + Lav",
+          "status": "pass",
+          "assertions": [
+            "Inverted polarity",
+            "Gain ≥2.4 dB",
+            "No timecode",
+            "Zero horizontal overflow",
+            "All target centers reachable"
+          ]
+        },
+        {
+          "action": "Select Unaligned, Static and Aligned",
+          "status": "pass",
+          "assertions": [
+            "All three MONITOR detents selected",
+            "Stopped meter shows higher aligned correlation"
+          ]
+        },
+        {
+          "action": "Rotate MONITOR counterclockwise",
+          "status": "pass",
+          "assertions": [
+            "Snaps from Aligned to Unaligned"
+          ]
+        },
+        {
+          "action": "Seek DELAY using arrow keys",
+          "status": "pass",
+          "assertions": [
+            "Each arrow seeks one second"
+          ]
+        },
+        {
+          "action": "Seek on DELAY, play, switch to Unaligned and pause",
+          "status": "pass",
+          "assertions": [
+            "Seek near midpoint",
+            "Time advances",
+            "Monitor switch preserves playback",
+            "Play button resets"
+          ]
+        },
+        {
+          "action": "Throw MONO twice",
+          "status": "pass",
+          "assertions": [
+            "Monitor sum toggles on and off"
+          ]
+        },
+        {
+          "action": "Drag BLEND up and PHASE down",
+          "status": "pass",
+          "assertions": [
+            "Blend increased from 50%",
+            "Phase reached zero"
+          ]
+        },
+        {
+          "action": "Adjust BLEND with arrow and wheel, then step MONITOR with arrows",
+          "status": "pass",
+          "assertions": [
+            "BLEND moved one percent each way",
+            "ALIGNED → STATIC → ALIGNED"
+          ]
+        },
+        {
+          "action": "Reset and toggle DYN PHASE off then on",
+          "status": "pass",
+          "assertions": [
+            "Blend and phase reset to 50 and 100%",
+            "Dynamic drift ≥5° before toggle and zero with DYN PHASE off"
+          ]
+        },
+        {
+          "action": "Select Multi-Mic, then Static and Dynamic",
+          "status": "pass",
+          "assertions": [
+            "Dynamic by default",
+            "Azimuth unavailable",
+            "Mode changes in both directions",
+            "Aligned mix gain ≥2.5 dB"
+          ]
+        },
+        {
+          "action": "Export aligned, sum, phase IR and delay for Boom + Lav",
+          "status": "pass",
+          "assertions": [
+            "Three mono WAVs at 48 kHz and 24 bits",
+            "Trajectory JSON contains 322 points"
+          ]
+        },
+        {
+          "action": "Select AMI Dialogue",
+          "status": "pass",
+          "assertions": [
+            "Aligned gain ≥1.8 dB"
+          ]
+        },
+        {
+          "action": "Select Tape and export stereo",
+          "status": "pass",
+          "assertions": [
+            "Azimuth and mono selected",
+            "HF gain ≥2.4 dB",
+            "Three drift drums and stable readout widths",
+            "Stopped transport",
+            "Stereo export preserves both channels"
+          ]
+        },
+        {
+          "action": "Try to load mono audio as stereo tape",
+          "status": "pass",
+          "assertions": [
+            "Visible load error",
+            "Previous source retained"
+          ]
+        },
+        {
+          "action": "Load REF and a TARGET with trailing bext and export three WAVs",
+          "status": "pass",
+          "assertions": [
+            "User detent selected",
+            "TC 01:00:00",
+            "Aligned and sum keep BWF reference",
+            "IR has no bext"
+          ]
+        },
+        {
+          "action": "Load BWF tape and export stereo",
+          "status": "pass",
+          "assertions": [
+            "TC 01:30:00",
+            "Two channels with original BWF reference"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mobile alignment and export",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/index.html",
+      "input": "touch",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Open Studio with Boom + Lav",
+          "status": "pass",
+          "assertions": [
+            "Inverted polarity",
+            "Gain ≥2.4 dB",
+            "No timecode",
+            "Zero horizontal overflow",
+            "All target centers reachable"
+          ]
+        },
+        {
+          "action": "Select Unaligned, Static and Aligned",
+          "status": "pass",
+          "assertions": [
+            "All three MONITOR detents selected",
+            "Stopped meter shows higher aligned correlation"
+          ]
+        },
+        {
+          "action": "Rotate MONITOR counterclockwise",
+          "status": "pass",
+          "assertions": [
+            "Snaps from Aligned to Unaligned"
+          ]
+        },
+        {
+          "action": "Seek on DELAY, play, switch to Unaligned and pause",
+          "status": "pass",
+          "assertions": [
+            "Seek near midpoint",
+            "Time advances",
+            "Monitor switch preserves playback",
+            "Play button resets"
+          ]
+        },
+        {
+          "action": "Throw MONO twice",
+          "status": "pass",
+          "assertions": [
+            "Monitor sum toggles on and off"
+          ]
+        },
+        {
+          "action": "Drag BLEND up and PHASE down",
+          "status": "pass",
+          "assertions": [
+            "Blend increased from 50%",
+            "Phase reached zero"
+          ]
+        },
+        {
+          "action": "Reset and toggle DYN PHASE off then on",
+          "status": "pass",
+          "assertions": [
+            "Blend and phase reset to 50 and 100%",
+            "Dynamic drift ≥5° before toggle and zero with DYN PHASE off"
+          ]
+        },
+        {
+          "action": "Select Multi-Mic, then Static and Dynamic",
+          "status": "pass",
+          "assertions": [
+            "Dynamic by default",
+            "Azimuth unavailable",
+            "Mode changes in both directions",
+            "Aligned mix gain ≥2.5 dB"
+          ]
+        },
+        {
+          "action": "Export aligned, sum, phase IR and delay for Boom + Lav",
+          "status": "pass",
+          "assertions": [
+            "Three mono WAVs at 48 kHz and 24 bits",
+            "Trajectory JSON contains 322 points"
+          ]
+        },
+        {
+          "action": "Select AMI Dialogue",
+          "status": "pass",
+          "assertions": [
+            "Aligned gain ≥1.8 dB"
+          ]
+        },
+        {
+          "action": "Select Tape and export stereo",
+          "status": "pass",
+          "assertions": [
+            "Azimuth and mono selected",
+            "HF gain ≥2.4 dB",
+            "Three drift drums and stable readout widths",
+            "Stopped transport",
+            "Stereo export preserves both channels"
+          ]
+        },
+        {
+          "action": "Try to load mono audio as stereo tape",
+          "status": "pass",
+          "assertions": [
+            "Visible load error",
+            "Previous source retained"
+          ]
+        },
+        {
+          "action": "Load REF and a TARGET with trailing bext and export three WAVs",
+          "status": "pass",
+          "assertions": [
+            "User detent selected",
+            "TC 01:00:00",
+            "Aligned and sum keep BWF reference",
+            "IR has no bext"
+          ]
+        },
+        {
+          "action": "Load BWF tape and export stereo",
+          "status": "pass",
+          "assertions": [
+            "TC 01:30:00",
+            "Two channels with original BWF reference"
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "downloads": {
+    "boom_aligned_wav": {
+      "filename": "phase-match-boom-aligned-24b.wav",
+      "bytes": 748844,
+      "channels": 1,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 5.2,
+      "bwf_time_reference": null,
+      "sha256": "fcf9806232bacf68a23c42b47e087b8a84968649298bc7ab87ff07fc704ae06a"
+    },
+    "boom_sum_wav": {
+      "filename": "phase-match-boom-sum-24b.wav",
+      "bytes": 748844,
+      "channels": 1,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 5.2,
+      "bwf_time_reference": null,
+      "sha256": "9c320158bc2d316de0f560cc0dede9e64469229a408ad494d832188a7e7601fa"
+    },
+    "boom_ir_wav": {
+      "filename": "phase-match-boom-phase-ir.wav",
+      "bytes": 6192,
+      "channels": 1,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 0.043,
+      "bwf_time_reference": null,
+      "sha256": "6c31d7aa56147b96e1d42688337424b77ab71f86182f8ea414f28b3bc99c79e9"
+    },
+    "boom_delay_json": {
+      "filename": "phase-match-boom-delay.json",
+      "format": "phase-match-trajectory-v1",
+      "points": 322,
+      "sha256": "0868adb2dc4ad82d11bfc8c0fca4ae0d7b51401d5f078bdfc5501e2d9d944184"
+    },
+    "azimuth_stereo_wav": {
+      "filename": "phase-match-azimuth-stereo-24b.wav",
+      "bytes": 1296044,
+      "channels": 2,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 4.5,
+      "bwf_time_reference": null,
+      "sha256": "0eb57851a6e0ffff1290230e1712fbaa95cac748b1d553c64a9e50d6d93b4a4e"
+    },
+    "custom_bwf_aligned_wav": {
+      "filename": "phase-match-custom-aligned-24b.wav",
+      "bytes": 749454,
+      "channels": 1,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 5.2,
+      "bwf_time_reference": 172800000,
+      "sha256": "a7aae8557d1ddef0f98bc839227225e5b4215ba8afb0e92c5b705e96606b00bd"
+    },
+    "custom_bwf_sum_wav": {
+      "filename": "phase-match-custom-sum-24b.wav",
+      "bytes": 749454,
+      "channels": 1,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 5.2,
+      "bwf_time_reference": 172800000,
+      "sha256": "8dc637a0eab5659526a019382ae4cef5993c6b1777519f37b27b0c143ded195f"
+    },
+    "custom_bwf_ir_wav": {
+      "filename": "phase-match-custom-phase-ir.wav",
+      "bytes": 6192,
+      "channels": 1,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 0.043,
+      "bwf_time_reference": null,
+      "sha256": "6c31d7aa56147b96e1d42688337424b77ab71f86182f8ea414f28b3bc99c79e9"
+    },
+    "custom_bwf_tape_stereo_wav": {
+      "filename": "phase-match-custom-stereo-24b.wav",
+      "bytes": 1296654,
+      "channels": 2,
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_s": 4.5,
+      "bwf_time_reference": 259200000,
+      "sha256": "b050523e1f64f8187a0d9b0bf3e6fec17fdfd3632fdb649d1045da5fc4cd2f3a"
+    }
+  },
+  "desktop": {
+    "layout": {
+      "scrollW": 1280,
+      "innerW": 1280,
+      "visibleWords": 88,
+      "canvasAreaPct": 44,
+      "overflowX": false,
+      "clipped": [],
+      "misses": [],
+      "sizes": {
+        "ab-unaligned": [
+          66.15625,
+          44
+        ],
+        "ab-static": [
+          44,
+          44
+        ],
+        "ab-aligned": [
+          50.046875,
+          44
+        ],
+        "monitor-rotor": [
+          108,
+          108
+        ],
+        "play-btn": [
+          66,
+          88
+        ],
+        "mono-btn": [
+          44,
+          113
+        ],
+        "preset-boom": [
+          56.5625,
+          44
+        ],
+        "preset-multimic": [
+          49.953125,
+          44
+        ],
+        "preset-ami": [
+          66.75,
+          44
+        ],
+        "preset-azimuth": [
+          44,
+          44
+        ],
+        "preset-custom": [
+          44,
+          44
+        ],
+        "source-rotor": [
+          78,
+          78
+        ],
+        "traj-canvas": [
+          688.453125,
+          256
+        ],
+        "mode-dynamic": [
+          44,
+          44
+        ],
+        "mode-static": [
+          44,
+          44
+        ],
+        "mode-azimuth": [
+          44,
+          44
+        ],
+        "mode-rotor": [
+          84,
+          84
+        ],
+        "s-blend": [
+          102,
+          150
+        ],
+        "s-phase": [
+          102,
+          150
+        ],
+        "dyn-phase-btn": [
+          58,
+          110
+        ],
+        "load-ref": [
+          54,
+          59
+        ],
+        "load-tgt": [
+          54,
+          59
+        ],
+        "load-tape": [
+          54,
+          59
+        ],
+        "reset-btn": [
+          44,
+          49
+        ],
+        "dl-aligned": [
+          63,
+          59
+        ],
+        "dl-sum": [
+          63,
+          59
+        ],
+        "dl-ir": [
+          63,
+          59
+        ],
+        "dl-json": [
+          63,
+          59
+        ]
+      }
+    },
+    "drums": {
+      "boom": {
+        "r-pol": "-",
+        "r-time": "0:00.0",
+        "r-tc": "",
+        "r-delay": "+5.76",
+        "r-gain": "+2.8",
+        "r-notch": "-3.9",
+        "r-phi": "53"
+      },
+      "multimic": {
+        "r-pol": "+/-",
+        "r-time": "0:00.0",
+        "r-tc": "",
+        "r-delay": "-3.5/-8.4",
+        "r-gain": "+3.3",
+        "r-notch": "+3.5",
+        "r-phi": "49"
+      },
+      "tape": {
+        "r-pol": "+",
+        "r-time": "0:00.0",
+        "r-tc": "",
+        "r-delay": "-0.01",
+        "r-gain": "+2.7",
+        "r-notch": "-4.3",
+        "r-phi": "0"
+      },
+      "user": {
+        "r-pol": "-",
+        "r-time": "0:00.0",
+        "r-tc": "01:00:00",
+        "r-delay": "+5.76",
+        "r-gain": "+2.8",
+        "r-notch": "-3.9",
+        "r-phi": "53"
+      }
+    },
+    "presets": {
+      "boom": {
+        "preset": "boom",
+        "mode": "dynamic",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 53.26,
+        "isMultiMic": false,
+        "crosstalkRejectedPct": null,
+        "mixGainBefore": null,
+        "mixGainAfter": null,
+        "ab": "aligned",
+        "mono": false,
+        "sr": 48000,
+        "bwfTimeReference": null,
+        "solveMs": 431,
+        "polarity": -1,
+        "meanDelayMs": 5.756,
+        "delayRangeMs": 7.682,
+        "gainBefore": 0.29,
+        "gainAfter": 2.793,
+        "notchBefore": 4.476,
+        "notchAfter": 0.568,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 249600,
+        "firLen": 2049
+      },
+      "multimic": {
+        "preset": "multimic",
+        "mode": "dynamic",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 11.95,
+        "isMultiMic": true,
+        "crosstalkRejectedPct": [
+          50.8,
+          48.1
+        ],
+        "mixGainBefore": -0.25,
+        "mixGainAfter": 3.262,
+        "ab": "aligned",
+        "mono": false,
+        "sr": 16000,
+        "bwfTimeReference": null,
+        "solveMs": 404,
+        "polarity": 1,
+        "meanDelayMs": -3.473,
+        "delayRangeMs": 3.469,
+        "gainBefore": -0.253,
+        "gainAfter": 2.888,
+        "notchBefore": 5.734,
+        "notchAfter": 0.242,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 86400,
+        "firLen": 1025
+      },
+      "ami": {
+        "preset": "ami",
+        "mode": "dynamic",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 8.08,
+        "isMultiMic": false,
+        "crosstalkRejectedPct": null,
+        "mixGainBefore": null,
+        "mixGainAfter": null,
+        "ab": "aligned",
+        "mono": false,
+        "sr": 16000,
+        "bwfTimeReference": null,
+        "solveMs": 273,
+        "polarity": 1,
+        "meanDelayMs": 1.925,
+        "delayRangeMs": 0.297,
+        "gainBefore": -1.895,
+        "gainAfter": 2.147,
+        "notchBefore": 6.842,
+        "notchAfter": 1.262,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 83200,
+        "firLen": 1025
+      },
+      "azimuth": {
+        "preset": "azimuth",
+        "mode": "azimuth",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 0,
+        "isMultiMic": false,
+        "crosstalkRejectedPct": null,
+        "mixGainBefore": null,
+        "mixGainAfter": null,
+        "ab": "aligned",
+        "mono": true,
+        "sr": 48000,
+        "bwfTimeReference": null,
+        "solveMs": 242,
+        "polarity": 1,
+        "meanDelayMs": -0.012,
+        "delayRangeMs": 0.981,
+        "gainBefore": -0.044,
+        "gainAfter": 2.705,
+        "notchBefore": 5.047,
+        "notchAfter": 0.73,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 216000,
+        "firLen": 2049
+      }
+    },
+    "stopped_correlation": {
+      "unaligned": 0.02766,
+      "static": 0.00212,
+      "aligned": 0.79705
+    },
+    "screenshots": [
+      "docs/assets/studio-desktop-boom.png",
+      "docs/assets/studio-desktop-multimic.png"
+    ],
+    "errors": [],
+    "device_scale_factor": 1
+  },
+  "mobile": {
+    "layout": {
+      "scrollW": 390,
+      "innerW": 390,
+      "visibleWords": 88,
+      "canvasAreaPct": 58.7,
+      "overflowX": false,
+      "clipped": [],
+      "misses": [],
+      "sizes": {
+        "ab-unaligned": [
+          48.515625,
+          44
+        ],
+        "ab-static": [
+          44,
+          44
+        ],
+        "ab-aligned": [
+          44,
+          44
+        ],
+        "monitor-rotor": [
+          90,
+          90
+        ],
+        "play-btn": [
+          60,
+          78
+        ],
+        "mono-btn": [
+          44,
+          107
+        ],
+        "preset-boom": [
+          51.84375,
+          44
+        ],
+        "preset-multimic": [
+          45.796875,
+          44
+        ],
+        "preset-ami": [
+          61.1875,
+          44
+        ],
+        "preset-azimuth": [
+          44,
+          44
+        ],
+        "preset-custom": [
+          44,
+          44
+        ],
+        "source-rotor": [
+          68,
+          68
+        ],
+        "traj-canvas": [
+          344.8125,
+          149.5
+        ],
+        "mode-dynamic": [
+          44,
+          44
+        ],
+        "mode-static": [
+          44,
+          44
+        ],
+        "mode-azimuth": [
+          44,
+          44
+        ],
+        "mode-rotor": [
+          64,
+          64
+        ],
+        "s-blend": [
+          93.59375,
+          125
+        ],
+        "s-phase": [
+          93.59375,
+          125
+        ],
+        "dyn-phase-btn": [
+          62.390625,
+          107
+        ],
+        "load-ref": [
+          78,
+          58
+        ],
+        "load-tgt": [
+          78,
+          58
+        ],
+        "load-tape": [
+          78,
+          58
+        ],
+        "reset-btn": [
+          44,
+          58
+        ],
+        "dl-aligned": [
+          82.203125,
+          66
+        ],
+        "dl-sum": [
+          82.203125,
+          66
+        ],
+        "dl-ir": [
+          82.203125,
+          66
+        ],
+        "dl-json": [
+          82.203125,
+          66
+        ]
+      }
+    },
+    "drums": {
+      "boom": {
+        "r-pol": "-",
+        "r-time": "0:00.0",
+        "r-tc": "",
+        "r-delay": "+5.76",
+        "r-gain": "+2.8",
+        "r-notch": "-3.9",
+        "r-phi": "53"
+      },
+      "multimic": {
+        "r-pol": "+/-",
+        "r-time": "0:00.0",
+        "r-tc": "",
+        "r-delay": "-3.5/-8.4",
+        "r-gain": "+3.3",
+        "r-notch": "+3.5",
+        "r-phi": "49"
+      },
+      "tape": {
+        "r-pol": "+",
+        "r-time": "0:00.0",
+        "r-tc": "",
+        "r-delay": "-0.01",
+        "r-gain": "+2.7",
+        "r-notch": "-4.3",
+        "r-phi": "0"
+      },
+      "user": {
+        "r-pol": "-",
+        "r-time": "0:00.0",
+        "r-tc": "01:00:00",
+        "r-delay": "+5.76",
+        "r-gain": "+2.8",
+        "r-notch": "-3.9",
+        "r-phi": "53"
+      }
+    },
+    "presets": {
+      "boom": {
+        "preset": "boom",
+        "mode": "dynamic",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 53.26,
+        "isMultiMic": false,
+        "crosstalkRejectedPct": null,
+        "mixGainBefore": null,
+        "mixGainAfter": null,
+        "ab": "aligned",
+        "mono": false,
+        "sr": 48000,
+        "bwfTimeReference": null,
+        "solveMs": 285,
+        "polarity": -1,
+        "meanDelayMs": 5.756,
+        "delayRangeMs": 7.682,
+        "gainBefore": 0.29,
+        "gainAfter": 2.793,
+        "notchBefore": 4.476,
+        "notchAfter": 0.568,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 249600,
+        "firLen": 2049
+      },
+      "multimic": {
+        "preset": "multimic",
+        "mode": "dynamic",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 11.95,
+        "isMultiMic": true,
+        "crosstalkRejectedPct": [
+          50.8,
+          48.1
+        ],
+        "mixGainBefore": -0.25,
+        "mixGainAfter": 3.262,
+        "ab": "aligned",
+        "mono": false,
+        "sr": 16000,
+        "bwfTimeReference": null,
+        "solveMs": 218,
+        "polarity": 1,
+        "meanDelayMs": -3.473,
+        "delayRangeMs": 3.469,
+        "gainBefore": -0.253,
+        "gainAfter": 2.888,
+        "notchBefore": 5.734,
+        "notchAfter": 0.242,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 86400,
+        "firLen": 1025
+      },
+      "ami": {
+        "preset": "ami",
+        "mode": "dynamic",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 8.08,
+        "isMultiMic": false,
+        "crosstalkRejectedPct": null,
+        "mixGainBefore": null,
+        "mixGainAfter": null,
+        "ab": "aligned",
+        "mono": false,
+        "sr": 16000,
+        "bwfTimeReference": null,
+        "solveMs": 127,
+        "polarity": 1,
+        "meanDelayMs": 1.925,
+        "delayRangeMs": 0.297,
+        "gainBefore": -1.895,
+        "gainAfter": 2.147,
+        "notchBefore": 6.842,
+        "notchAfter": 1.262,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 83200,
+        "firLen": 1025
+      },
+      "azimuth": {
+        "preset": "azimuth",
+        "mode": "azimuth",
+        "dynamicPhase": true,
+        "dynamicPhaseDriftDeg": 0,
+        "isMultiMic": false,
+        "crosstalkRejectedPct": null,
+        "mixGainBefore": null,
+        "mixGainAfter": null,
+        "ab": "aligned",
+        "mono": true,
+        "sr": 48000,
+        "bwfTimeReference": null,
+        "solveMs": 187,
+        "polarity": 1,
+        "meanDelayMs": -0.012,
+        "delayRangeMs": 0.981,
+        "gainBefore": -0.044,
+        "gainAfter": 2.705,
+        "notchBefore": 5.047,
+        "notchAfter": 0.73,
+        "phaseStrength": 1,
+        "blend": 0.5,
+        "samples": 216000,
+        "firLen": 2049
+      }
+    },
+    "stopped_correlation": {
+      "unaligned": 0.02766,
+      "static": 0.00212,
+      "aligned": 0.79705
+    },
+    "screenshots": [
+      "docs/assets/studio-mobile-first.png"
+    ],
+    "errors": [],
+    "device_scale_factor": 3
+  },
+  "visual_review": {
+    "desktop": "The needle crosses the silver arc cleanly. During playback the orange pilot, pause glyph and playhead appear together. Tape has a band label under the scale and a STEREO output. The delay grid runs from 0 to +10 ms in 2 ms steps for Boom. Both lever positions stay engraved. The larger MONITOR lettering separates playback from the setup controls. The tape band is printed on a second line inside the dial.",
+    "mobile": "The meter, MONITOR, PLAY and SOURCE fit above the fold. Both polarity flags and the two signed delays remain distinct from GAIN. BWF time appears below the two drum rows. The dual-lav plot has separate solid and dashed traces on a 2.5 ms grid.",
+    "corrections": [
+      "Sized the drum slots to separate the two-lav delay from GAIN.",
+      "Kept file errors in view on the nameplate while scrolled to LOAD. Cleared the previous notification on preset selection.",
+      "Clipped moving digits inside individual slots and sampled the live delay five times per second.",
+      "Reserved the counter widths across sources and confirmed tape drift uses three drums.",
+      "Matched axis labels to grid lines and replaced small Greek symbols with engraved words."
+    ],
+    "additional_checks": [
+      "WebKit 390×844 at 3× with touch, Multi-Mic and tape playback, MONITOR switching and invalid mono tape upload.",
+      "Compared nine filenames and SHA-256 digests with the previous build. Compared both monitor channels on three detents for all four presets.",
+      "Tested 25 viewport widths between 320 and 1440 px for horizontal overflow and intersections between control boundaries."
+    ],
+    "limitations": [
+      "Emulation does not check physical iPhone touch response or speaker output."
+    ]
+  }
+}

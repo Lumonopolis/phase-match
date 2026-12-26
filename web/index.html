@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>phase-match — Dynamic Multi-Mic &amp; Stereo Azimuth Phase Aligner</title>
+    <meta
+      name="description"
+      content="Zero-upload dynamic multi-mic phase alignment for moving boom + lavalier dialogue and drifting stereo tape azimuth restoration. Pure physics DSP in the browser."
+    />
+    <meta property="og:title" content="phase-match — Dynamic Multi-Mic & Stereo Azimuth Phase Aligner" />
+    <meta
+      property="og:description"
+      content="Track moving boom + lavalier delay trajectories, polarity, and allpass spectral phase locally in the browser. Export 48 kHz 24-bit DAW WAVs."
+    />
+    <meta property="og:type" content="website" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "phase-match",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web, macOS, Linux, Windows",
+        "license": "https://opensource.org/licenses/MIT",
+        "description": "Zero-upload dynamic time-varying multi-mic phase aligner and stereo tape azimuth restorer."
+      }
+    </script>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="app" class="plate">
+      <i class="screw"></i><i class="screw"></i><i class="screw"></i><i class="screw"></i>
+      <header class="badge">
+        <h1 class="wm">PHASE-MATCH</h1>
+        <div class="sub" id="status" role="status">DYNAMIC MULTI-MIC PHASE ALIGNER</div>
+        <i class="screw"></i><i class="screw"></i>
+      </header>
+      <div class="counters">
+        <div class="cell">POL<div class="flag" id="r-pol"></div></div>
+        <div class="cell">TIME<div class="drum" id="r-time"></div></div>
+        <div class="cell">TC<div class="drum" id="r-tc"></div></div>
+      </div>
+      <div class="bezel dial"><canvas id="meter" role="img" aria-label="Correlation"></canvas></div>
+      <div class="selector" id="monitor" role="radiogroup" aria-label="Monitor">
+        <span class="lg dim">MONITOR</span>
+        <button data-ab="unaligned">UNALIGNED</button>
+        <button data-ab="static">STATIC</button>
+        <button data-ab="aligned">ALIGNED</button>
+      </div>
+      <button id="play-btn" class="cell" aria-pressed="false">
+        <span class="pb"><span class="gl"><svg width="20" height="22" viewBox="0 0 20 22" fill="currentColor">
+          <path id="play-ico" d="M3 2l15 9-15 9z"/><path id="pause-ico" d="M3 3h5v16H3zm9 0h5v16h-5z"/>
+        </svg></span></span><span class="lamp"></span>PLAY
+      </button>
+      <button class="cell" id="mono-btn" role="switch" aria-label="Mono">MONO</button>
+      <div class="selector" id="source" role="radiogroup" aria-label="Source">
+        <span class="lg dim">SOURCE</span>
+        <button data-preset="boom">BOOM + LAV</button>
+        <button data-preset="multimic">MULTI-MIC</button>
+        <button data-preset="ami">AMI DIALOGUE</button>
+        <button data-preset="azimuth">TAPE</button>
+        <button data-preset="custom" title="Load a reference, target or stereo tape">USER</button>
+      </div>
+      <div class="scope lg">
+        <span>M</span><span>S</span><span>L</span><span>R</span>
+        <div class="bezel"><canvas id="gonio" role="img" aria-label="Goniometer"></canvas></div>
+      </div>
+      <div class="drums">
+        <div class="cell">DELAY MS<div class="drum" id="r-delay"></div></div>
+        <div class="cell">GAIN DB<div class="drum" id="r-gain"></div></div>
+        <div class="cell"><span id="r-notch-lbl">NOTCH DB</span><div class="drum" id="r-notch"></div></div>
+        <div class="cell"><span id="r-phi-lbl">DRIFT DEG</span><div class="drum" id="r-phi"></div></div>
+      </div>
+      <div class="bezel screen">
+        <div class="glass"><canvas id="traj-canvas" tabindex="0" role="slider" aria-label="Delay trajectory, seek position" aria-valuemin="0"></canvas></div>
+        <div class="glass"><canvas id="spec-canvas" role="img" aria-label="Comb spectra"></canvas></div>
+      </div>
+      <div class="selector" id="mode" role="radiogroup" aria-label="Mode">
+        <span class="lg dim">MODE</span>
+        <button data-mode="dynamic">DYNAMIC</button>
+        <button data-mode="static">STATIC</button>
+        <button data-mode="azimuth">AZIMUTH</button>
+      </div>
+      <div id="s-blend" class="adjust" tabindex="0" role="slider" aria-label="Blend"></div>
+      <div id="s-phase" class="adjust" tabindex="0" role="slider" aria-label="Phase"></div>
+      <button class="cell" id="dyn-phase-btn" role="switch" aria-label="Dynamic phase">DYN PHASE</button>
+      <section class="load" aria-label="Load">
+        <span class="lg dim">LOAD</span>
+        <button class="cell" id="load-ref"><span class="pb"></span>REF</button>
+        <button class="cell" id="load-tgt"><span class="pb"></span>TARGET</button>
+        <button class="cell" id="load-tape"><span class="pb"></span>TAPE</button>
+        <input id="ref-file" type="file" accept="audio/*,.wav" hidden>
+        <input id="tgt-file" type="file" accept="audio/*,.wav" hidden>
+        <input id="tape-file" type="file" accept="audio/*,.wav" hidden>
+      </section>
+      <button class="cell" id="reset-btn"><span class="pb"></span>RESET</button>
+      <section class="out" aria-label="Export">
+        <span class="lg dim">OUT · 24-BIT</span>
+        <button class="cell" id="dl-aligned"><span class="pb"></span><span id="dl-aligned-lbl">ALIGNED</span></button>
+        <button class="cell" id="dl-sum"><span class="pb"></span>SUM</button>
+        <button class="cell" id="dl-ir"><span class="pb"></span>PHASE IR</button>
+        <button class="cell" id="dl-json"><span class="pb"></span>DELAY</button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
