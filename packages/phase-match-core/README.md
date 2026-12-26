@@ -1,17 +1,19 @@
 # @lumonopolis/phase-match
 
-Zero-dependency TypeScript / JavaScript engine for dynamic moving Boom+Lav alignment, crosstalk-immune `1 Boom + N Lavs` multi-actor scenes, time-varying unit-magnitude spectral allpass phase `Delta phi(t, f)`, and drifting stereo tape azimuth restoration — with `< 1e-10` numerical parity against Python `phase-match`.
+Zero-dependency TypeScript / JavaScript phase aligner for moving boom + lavalier dialogue, multi-actor `1 Boom + N Lavs` scenes, and drifting stereo tape azimuth, matching the Python `phase-match` CLI.
 
 - **Browser Studio:** https://lumonopolis.github.io/phase-match/
 - **Repository & Benchmarks:** https://github.com/Lumonopolis/phase-match
 
 ## Install
 
+Download `lumonopolis-phase-match-0.1.0.tgz` from [GitHub Releases](https://github.com/Lumonopolis/phase-match/releases):
+
 ```bash
-npm install @lumonopolis/phase-match
+npm install ./lumonopolis-phase-match-0.1.0.tgz
 ```
 
-## Quick Start
+## Quickstart
 
 ```ts
 import { alignMultimic, alignPair, decodeWav, encodeWav } from "@lumonopolis/phase-match";

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "phase-match"
 version = "0.1.0"
-description = "Dynamic time-varying multi-mic, multi-actor crosstalk, and stereo tape azimuth phase aligner (pure physics DSP, zero ML)."
+description = "Dynamic phase aligner for moving boom + lavalier dialogue, multi-actor scenes, and drifting stereo tape azimuth"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

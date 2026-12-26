@@ -1,6 +1,6 @@
 # phase-match
 
-Dynamic multi-mic, multi-actor crosstalk, and stereo tape azimuth phase aligner — native **CLAP / VST3 / AUv2 / ARA2 DAW plugins**, Python CLI, and a zero-upload browser Studio (`31.9 KiB` gzipped HTML/JS/CSS) that runs locally without model weights.
+Dynamic phase aligner for moving boom + lavalier dialogue, multi-actor crosstalk scenes, and drifting stereo tape azimuth — in Python, TypeScript, a zero-upload Browser Studio, or native DAW plugins (`CLAP`, `VST3`, `AUv2`, `ARA2`).
 
 **Try it:** [Browser Studio](https://lumonopolis.github.io/phase-match/) · [Watch Film (40.9 s, audio)](https://lumonopolis.github.io/phase-match/showcase/) · [Benchmarks](BENCHMARKS.md)
 
@@ -12,44 +12,30 @@ Dynamic multi-mic, multi-actor crosstalk, and stereo tape azimuth phase aligner 
   <em>Silent preview — <a href="https://lumonopolis.github.io/phase-match/showcase/">click to watch the full 40.9 s film with audio</a> · <a href="https://lumonopolis.github.io/phase-match/">Open Studio</a></em>
 </p>
 
-When an actor walks under a boom mic, turns their head near reflective walls, shares a scene with other lavalier mics, or plays back off a drifting stereo tape deck, static delay plugins leave metallic comb filtering, phaser sweeps, crosstalk pull, and collapsed mono highs. Commercial dynamic aligners cost `$399` (Sound Radix Auto-Align Post 2) to `$1,199` (iZotope RX Advanced Azimuth). `phase-match` tracks continuous sub-sample delay `tau(t)`, polarity, and **time-varying unit-magnitude spectral allpass phase `Delta phi(t, f)`** in `< 0.3 s` per 10 s `48 kHz` clip on CPU, runs live or non-destructively via ARA2 in REAPER, and exports DAW-ready `48 kHz 24-bit` WAVs with exact `uint64` BWF `bext` `TimeReference`.
+## Why use it
 
-## How It Works
+- **Follows movement continuously:** Tracks sub-sample delay, polarity, and frequency-dependent phase shifts as actors walk or turn near walls, removing metallic comb filtering and phaser sweeps without pitch warble or zipper noise.
+- **Multi-actor scenes (`1 Boom + N Lavs`):** Aligns a boom and multiple lavaliers together, weighting each frame toward the active speaker to reduce the effect of bleed.
+- **Stereo tape azimuth restoration:** Tracks drifting tape-head azimuth continuously so stereo transfers sum cleanly to mono without high-frequency collapse.
+- **Your files stay on your device:** Runs on CPU with no model weights or cloud uploads — as native C++17 `CLAP`, `VST3`, `AUv2`, and `ARA2` plugins, a Python CLI, a TypeScript package, or a Browser Studio that exports 24-bit WAVs at the source sample rate with BWF `bext` `TimeReference` when supplied.
 
-1. **Coherence-Weighted Regularized GCC-PHAT Volume:** Band-limited Welch-smoothed GCC-PHAT weighted by coherence, peak-to-sidelobe ratio, and per-frame speaker dominance masking (rejecting inter-actor bleed across `1 Boom + N Lavs`).
-2. **Viterbi DP + Cubic Whittaker Spline + 16-Tap Kaiser-Sinc Resampling:** Solves the globally optimal continuous lag trajectory for both polarities (`+1 / -1`), bridges silent pauses cleanly, and resamples with zero zippers or pitch warble.
-3. **Time-Varying Spectral Allpass Phase `Delta phi(t, f)`:** Tracks head turns, moving wall reflections, and boom HPF phase shifts continuously via `O(T)` zero-phase exponential Welch smoothing + 36 log-spaced frequency knots (`|H(t, f)| == 1.0`, `< 0.13 dB` solo timbre drift).
-4. **Native MIT/Apache-2.0 C++17 DAW Plugin (`CLAP + VST3 + AUv2 + ARA2`):** Lock-free real-time insert (`OnlinePhaseAligner` with Boom+Lav Sidechain & Stereo Azimuth modes, constant PDC, CoreGraphics delay & comb-notch visualizer) plus zero-latency non-destructive **ARA2** timeline rendering verified live in REAPER 7.79.
+## Using the Studio
 
-<p align="center">
-  <img src="docs/assets/studio-desktop-multimic.png" alt="phase-match browser studio — 2-Actor Multi-Mic Crosstalk" width="100%" />
-</p>
+Choose a demo or load your own reference and target. Select **PLAY**, then switch **MONITOR** between Unaligned, Static, and Aligned without losing your place. Tap the delay trace to seek, or drag **BLEND** / **PHASE** vertically (`1%` steps via mouse wheel or arrow keys). The correlation dial and goniometer compare the pre-sum pair (filtered to 2–12 kHz for display in tape mode). **OUT** saves 24-bit WAVs with BWF timecode preserved, or delay JSON.
 
-## Held-Out Real-Audio Results (Zero Test-Set Tuning)
-
-Full `dev`/`test` splits, plugin/REAPER verification, and methodology: [BENCHMARKS.md](BENCHMARKS.md).
-
-| Track (Strictly Held-Out `test`, `CC-BY 4.0`) | Baseline | `phase-match` v2 | Gain / Reduction |
-|---|---:|---:|---:|
-| **A. Real AMI Close+Distant (`n=14` disjoint meetings)** | `+1.242 dB` static (`0.375` cos) | **`+1.913 dB` (`0.621` cos)** | **`14/14` wins vs static**, `+2.54 dB` vs raw (`0.037 dB` timbre) |
-| **B. Moving Boom + Lav (`n=20`, 16 moving)** | `3.292 ms` RMSE, `+0.454 dB` | **`0.074 ms` RMSE, `+2.761 dB`** | **`+2.306 dB` over static**, **`-80.1%`** comb notch, **`100%`** polarity |
-| **C. `48 kHz` Stereo Tape Azimuth (`n=12`)** | `-0.220 dB` static HF mono sum | **`0.0021 ms` RMSE, `+2.829 dB` HF** | **`99.9%` HF recovery**, **`100%`** polarity |
-| **D1. Time-Varying Spectral Phase (`n=12` head turns/walls)** | `+2.506 dB` v1 global allpass | **`+2.763 dB` (`0.904` cos)** | **`12/12` wins vs v1**, Comb `1.275 → 0.993 dB`, `0.130 dB` timbre |
-| **D2. `1 Boom + N Lavs` Crosstalk (`n=5` scenes, `-9.5 dB` bleed)** | `3.240 ms` naive pairwise RMSE | **`0.844 ms` RMSE (`+3.527 dB` mix)** | **`5/5` wins vs naive** (`dev`: `2.365 → 0.021 ms`, `5/5`) |
-| **10 s `48 kHz` CPU Solve (Python / Pure TS)** | — | **`280 ms / 369 ms` dyn · `174 ms / 298 ms` az** | `< 1e-10` Python ↔ TS parity (`127.8 dB` C++ ↔ Python SNR) |
-
-## Quick Start
+## Quickstart
 
 ### Python CLI
 
 ```bash
-pip install -e python/   # or install the .whl from GitHub Releases
+# Download the wheel from GitHub Releases (or install from a local checkout: pip install -e python/)
+pip install ./phase_match-0.1.0-py3-none-any.whl
 
-# Moving Boom + Lav with dynamic spectral allpass phase & BWF timecode preservation
+# Moving Boom + Lav with dynamic phase correction and BWF timecode preservation
 phase-match align lav.wav boom.wav -o boom_aligned.wav \
   --sum dialogue_sum.wav --allpass-ir phase_ir.wav --trajectory delay.json
 
-# Crosstalk-immune 1 Boom + N Actor Lavs (lavs-to-boom or boom-to-lavs)
+# Multi-actor 1 Boom + N Lavs (lavs-to-boom or boom-to-lavs)
 phase-match multimic boom.wav lav1.wav lav2.wav -o scene_out/ --strategy lavs-to-boom --sum
 
 # Drifting stereo tape azimuth + folder batching
@@ -57,22 +43,9 @@ phase-match azimuth tape_transfer.wav -o tape_fixed.wav --sum mono_check.wav --t
 phase-match batch lav_dir/ boom_dir/ -o aligned_dir/ --sum --trajectory json
 ```
 
-### Native DAW Plugins (`CLAP`, `VST3`, `AUv2`, `ARA2`)
+### TypeScript (`@lumonopolis/phase-match`)
 
-Requires CMake `>= 3.21` and a C++17 compiler (FetchContent pulls permissive MIT/Apache-2.0 SDKs automatically on first configure):
-
-```bash
-cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
-cmake --build plugin/build -j
-# Outputs: plugin/build/plugins/{PhaseMatch.clap, PhaseMatch.vst3, PhaseMatch.component (macOS)}
-```
-
-Copy the built bundle(s) into your DAW plugin folder and rescan:
-- **macOS:** `~/Library/Audio/Plug-Ins/CLAP/`, `~/Library/Audio/Plug-Ins/VST3/`, `~/Library/Audio/Plug-Ins/Components/` (AUv2)
-- **Linux:** `~/.clap/`, `~/.vst3/`
-- **Windows:** `%COMMONPROGRAMFILES%\CLAP\`, `%COMMONPROGRAMFILES%\VST3\`
-
-### TypeScript / Browser Studio
+Install `lumonopolis-phase-match-0.1.0.tgz` from [GitHub Releases](https://github.com/Lumonopolis/phase-match/releases) (`npm install ./lumonopolis-phase-match-0.1.0.tgz`).
 
 ```ts
 import { alignMultimic, alignPair, decodeWav, encodeWav } from "@lumonopolis/phase-match";
@@ -82,20 +55,35 @@ const res = alignPair(lavSamples, boom.mono, boom.sampleRate, { mode: "dynamic",
 const wav24 = encodeWav(res.alignedTarget, boom.sampleRate, 24, { bextChunk: boom.meta.bextChunk });
 ```
 
+### Native DAW plugins (`CLAP`, `VST3`, `AUv2`, `ARA2`)
+
+Requires CMake `>= 3.21` and a C++17 compiler (FetchContent pulls the MIT/Apache-2.0 plugin SDKs on first configure):
+
 ```bash
-cd packages/phase-match-core && npm ci && npm run build
-cd ../../web && npm ci && npm run dev
+cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
+cmake --build plugin/build -j
+# Outputs plugin/build/plugins/{PhaseMatch.clap, PhaseMatch.vst3, PhaseMatch.component (macOS)}
 ```
 
-Choose a source or load your own reference and target. Select **PLAY**, then switch **MONITOR** between Unaligned, Static, and Aligned without losing your place. Tap the delay trace to seek, or drag BLEND / PHASE vertically (`1%` steps via mouse wheel or arrow keys). The correlation dial and goniometer compare the pre-sum pair (in tape mode, filtered to 2–12 kHz for display only). **OUT** saves 24-bit WAVs (preserving BWF `bext` `TimeReference`) or delay JSON.
+Copy the built plugin into your DAW folder (`~/Library/Audio/Plug-Ins/{CLAP,VST3,Components}` on macOS, `~/.clap` or `~/.vst3` on Linux, `%COMMONPROGRAMFILES%\{CLAP,VST3}` on Windows) and rescan. Runs as a real-time sidechain/stereo insert or as a non-destructive ARA2 timeline processor.
 
-## Workflow Scope
+## Benchmarks (held-out audio)
 
-- Use **`phase-match`** for moving boom+lav dialogue, time-varying spectral phase (head turns/walls), crosstalk-immune multi-actor `1 Boom + N Lavs`, drifting stereo tape azimuth, native **CLAP/VST3/AUv2/ARA2** DAW inserts, BWF batch folders, or zero-upload browser previews.
-- For **static per-clip Pro Tools `.ptx` / `.aaf` session relinking**, see [`OttoAlign2`](https://github.com/sebedard-creator/OttoAlign2). For minimal static drum/amp inserts, see [`ConjureAlign`](https://github.com/michaeljancsy/ConjureAlign) or [`PhaseAlign`](https://github.com/tehguitarist/PhaseAlign).
+Real close + distant meeting recordings (AMI), plus real recordings with simulated motion, tape drift, and multi-actor bleed:
 
-## License & Data Attribution
+| Track | Static / Naive Baseline | **`phase-match`** | Gain |
+| --- | ---: | ---: | --- |
+| Real AMI close + distant meetings (`n=14`) | `+1.24 dB` | **`+1.91 dB`** | Wins `14/14` vs. static (`+2.54 dB` vs. raw) |
+| Moving boom + lavalier (`n=20`, `16/20` moving, simulated motion) | `3.29 ms` RMSE · `+0.45 dB` | **`0.07 ms` RMSE · `+2.76 dB`** | `-80.1%` comb notch · `100%` polarity |
+| `48 kHz` stereo tape azimuth (`n=12`, simulated drift) | `-0.22 dB` HF mono sum | **`0.002 ms` RMSE · `+2.83 dB`** | `99.9%` HF recovery · `100%` polarity |
+| `1 Boom + N Lavs` scenes (`n=5`, simulated bleed) | `3.24 ms` RMSE | **`0.84 ms` RMSE (`+3.53 dB` mix)** | Wins `5/5` vs. pairwise alignment |
+
+On CPU, a 10 s `48 kHz` core solve runs in `280 ms` (Python) / `369 ms` (TypeScript). Full splits, time-varying phase ablations, Browser Studio timings, and REAPER DAW parity: [BENCHMARKS.md](BENCHMARKS.md).
+
+## Limits and license
+
+`phase-match` targets moving boom+lav dialogue, multi-actor crosstalk scenes, and drifting stereo tape azimuth. For static per-clip Pro Tools `.ptx` / `.aaf` session relinking, see [`OttoAlign2`](https://github.com/sebedard-creator/OttoAlign2). For minimal static drum or guitar-amp inserts, see [`ConjureAlign`](https://github.com/michaeljancsy/ConjureAlign) or [`PhaseAlign`](https://github.com/tehguitarist/PhaseAlign).
 
 - **Code:** [MIT](LICENSE). Native DAW plugin builds wrap permissive SDKs: `clap` (`1.2.9`, MIT), `clap-wrapper` (`v0.18.0`, MIT), `vst3sdk` (`v3.8.0`, MIT), `AudioUnitSDK` (`1.1.0`, Apache-2.0), and `ARA_SDK` (`2.3.0`, Apache-2.0).
-- **Studio Fonts:** Unmodified D-DIN fonts by Datto under the [SIL Open Font License 1.1](web/public/fonts/COPYING.txt).
-- **Audio & Evaluation Corpora (`CC-BY 4.0`):** AMI Meeting Corpus (`edinburghcstr/ami`) and the OpenAIR Library, University of York ([BENCHMARKS.md](BENCHMARKS.md)).
+- **Studio fonts:** Unmodified D-DIN fonts by Datto under the [SIL Open Font License 1.1](web/public/fonts/COPYING.txt).
+- **Audio & evaluation corpora (`CC-BY 4.0`):** AMI Meeting Corpus (`edinburghcstr/ami`) and the OpenAIR Library, University of York ([BENCHMARKS.md](BENCHMARKS.md)).

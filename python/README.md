@@ -1,24 +1,27 @@
 # phase-match
 
-Dynamic multi-mic, crosstalk-immune `1 Boom + N Lavs`, and drifting stereo tape azimuth phase aligner — pure physics DSP (zero ML weights), with exact `uint64` BWF `bext` `TimeReference` preservation.
+Dynamic phase aligner for moving boom + lavalier dialogue, multi-actor `1 Boom + N Lavs` scenes, and drifting stereo tape azimuth — runs locally on CPU and preserves BWF `bext` `TimeReference`.
 
 - **Browser Studio:** https://lumonopolis.github.io/phase-match/
 - **Repository, Native DAW Plugins (`CLAP`/`VST3`/`AUv2`/`ARA2`) & Benchmarks:** https://github.com/Lumonopolis/phase-match
 
 ## Install
 
+Download `phase_match-0.1.0-py3-none-any.whl` from [GitHub Releases](https://github.com/Lumonopolis/phase-match/releases) (or install from a local checkout):
+
 ```bash
-pip install phase-match
+pip install ./phase_match-0.1.0-py3-none-any.whl
+# or from a checkout: pip install -e python/
 ```
 
-## Quick Start
+## Quickstart
 
 ```bash
-# Moving Boom + Lav with dynamic spectral allpass phase & BWF timecode preservation
+# Moving Boom + Lav with dynamic phase correction and BWF timecode preservation
 phase-match align lav.wav boom.wav -o boom_aligned.wav \
   --sum dialogue_sum.wav --allpass-ir phase_ir.wav --trajectory delay.json
 
-# Crosstalk-immune 1 Boom + N Actor Lavs (lavs-to-boom or boom-to-lavs)
+# Multi-actor 1 Boom + N Lavs (lavs-to-boom or boom-to-lavs)
 phase-match multimic boom.wav lav1.wav lav2.wav -o scene_out/ --strategy lavs-to-boom --sum
 
 # Drifting stereo tape azimuth + folder batching
