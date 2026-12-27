@@ -28,8 +28,7 @@ Choose a demo or load your own reference and target. Select **PLAY**, then switc
 ### Python CLI
 
 ```bash
-# Download the wheel from GitHub Releases (or install from a local checkout: pip install -e python/)
-pip install ./phase_match-0.1.0-py3-none-any.whl
+pip install phase-match
 
 # Moving Boom + Lav with dynamic phase correction and BWF timecode preservation
 phase-match align lav.wav boom.wav -o boom_aligned.wav \
@@ -45,7 +44,7 @@ phase-match batch lav_dir/ boom_dir/ -o aligned_dir/ --sum --trajectory json
 
 ### TypeScript (`@lumonopolis/phase-match`)
 
-Install `lumonopolis-phase-match-0.1.0.tgz` from [GitHub Releases](https://github.com/Lumonopolis/phase-match/releases) (`npm install ./lumonopolis-phase-match-0.1.0.tgz`).
+Install with `npm install @lumonopolis/phase-match`.
 
 ```ts
 import { alignMultimic, alignPair, decodeWav, encodeWav } from "@lumonopolis/phase-match";

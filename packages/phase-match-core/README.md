@@ -7,10 +7,8 @@ Zero-dependency TypeScript / JavaScript phase aligner for moving boom + lavalier
 
 ## Install
 
-Download `lumonopolis-phase-match-0.1.0.tgz` from [GitHub Releases](https://github.com/Lumonopolis/phase-match/releases):
-
 ```bash
-npm install ./lumonopolis-phase-match-0.1.0.tgz
+npm install @lumonopolis/phase-match
 ```
 
 ## Quickstart

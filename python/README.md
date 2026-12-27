@@ -7,11 +7,8 @@ Dynamic phase aligner for moving boom + lavalier dialogue, multi-actor `1 Boom +
 
 ## Install
 
-Download `phase_match-0.1.0-py3-none-any.whl` from [GitHub Releases](https://github.com/Lumonopolis/phase-match/releases) (or install from a local checkout):
-
 ```bash
-pip install ./phase_match-0.1.0-py3-none-any.whl
-# or from a checkout: pip install -e python/
+pip install phase-match
 ```
 
 ## Quickstart

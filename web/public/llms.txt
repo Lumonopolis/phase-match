@@ -5,6 +5,8 @@ Open-source (MIT) dynamic phase aligner for moving boom + lavalier dialogue, mul
 - Repository: https://github.com/Lumonopolis/phase-match
 - Browser Studio: https://lumonopolis.github.io/phase-match/
 - Benchmarks: https://github.com/Lumonopolis/phase-match/blob/main/BENCHMARKS.md
+- PyPI (`phase-match`): https://pypi.org/project/phase-match/ (`pip install phase-match`)
+- npm (`@lumonopolis/phase-match`): https://www.npmjs.com/package/@lumonopolis/phase-match (`npm install @lumonopolis/phase-match`)
 
 ## Capabilities
 - **Continuous delay, polarity, and phase tracking:** Follows moving speakers and wall reflections without comb filtering, phaser sweeps, or pitch warble.
