@@ -197,31 +197,56 @@ std::vector<double> exp_zero_phase_smooth(const std::vector<double>& arr, size_t
     return out;
 }
 
-void smooth_complex_log_freq(const std::vector<double>& zr, const std::vector<double>& zi,
-                             const std::vector<double>& freqs, double rel_bw, double min_hz,
-                             std::vector<double>& out_r, std::vector<double>& out_i) {
-    size_t n_bins = freqs.size();
-    double df = (n_bins > 1) ? (freqs[1] - freqs[0]) : 1.0;
-    out_r.assign(n_bins, 0.0);
-    out_i.assign(n_bins, 0.0);
-    for (size_t k = 0; k < n_bins; ++k) {
-        double sig_hz = std::max(min_hz, rel_bw * freqs[k]);
-        double sig_b = std::max(1.0, sig_hz / df);
-        double inv2 = -0.5 / (sig_b * sig_b);
-        size_t rad = std::min(n_bins - 1, static_cast<size_t>(std::ceil(2.6 * sig_b)));
-        size_t lo = (k > rad) ? (k - rad) : 0;
-        size_t hi = std::min(n_bins - 1, k + rad);
-        double ws = 1e-18, ar = 0.0, ai = 0.0;
-        for (size_t j = lo; j <= hi; ++j) {
-            double d = static_cast<double>(j) - static_cast<double>(k);
-            double gw = std::exp(d * d * inv2);
-            ws += gw;
-            ar += gw * zr[j];
-            ai += gw * zi[j];
-        }
-        out_r[k] = ar / ws;
-        out_i[k] = ai / ws;
+std::vector<double> decimate_fir(const std::vector<double>& x, int step, int half_k = 8) {
+    size_t n = x.size();
+    if (step <= 1 || n == 0) return x;
+    int klen = 2 * half_k + 1;
+    std::vector<double> k(static_cast<size_t>(klen));
+    double cutoff = 0.90 / static_cast<double>(step);
+    double wsum = 0.0;
+    for (int m = -half_k; m <= half_k; ++m) {
+        double u = kPi * cutoff * static_cast<double>(m);
+        double sinc = (m == 0) ? 1.0 : std::sin(u) / u;
+        double win = 0.54 + 0.46 * std::cos(kPi * static_cast<double>(m) / static_cast<double>(half_k + 1));
+        double v = sinc * win;
+        k[static_cast<size_t>(m + half_k)] = v;
+        wsum += v;
     }
+    double inv_w = 1.0 / wsum;
+    for (double& v : k) v *= inv_w;
+
+    size_t out_len = (n + static_cast<size_t>(step) - 1) / static_cast<size_t>(step);
+    std::vector<double> out(out_len, 0.0);
+    double k0 = k[static_cast<size_t>(half_k)];
+    int last = static_cast<int>(n) - 1;
+    for (size_t i = 0; i < out_len; ++i) {
+        int c = static_cast<int>(i) * step;
+        if (c >= half_k && c + half_k <= last) {
+            double acc = k0 * x[static_cast<size_t>(c)];
+            for (int j = 1; j <= half_k; ++j) {
+                acc += k[static_cast<size_t>(half_k + j)] *
+                       (x[static_cast<size_t>(c - j)] + x[static_cast<size_t>(c + j)]);
+            }
+            out[i] = acc;
+        } else {
+            int cc = std::min(last, c);
+            double acc = k0 * x[static_cast<size_t>(cc)];
+            for (int j = 1; j <= half_k; ++j) {
+                int iL = std::max(0, std::min(last, c - j));
+                int iR = std::max(0, std::min(last, c + j));
+                acc += k[static_cast<size_t>(half_k + j)] *
+                       (x[static_cast<size_t>(iL)] + x[static_cast<size_t>(iR)]);
+            }
+            out[i] = acc;
+        }
+    }
+    return out;
+}
+
+std::vector<double> downsample_to(const std::vector<double>& x, int sr, int sr_work) {
+    if (sr_work == sr) return x;
+    if (sr > sr_work && (sr % sr_work) == 0) return decimate_fir(x, sr / sr_work, 8);
+    return resample_linear_sinc(x, sr, sr_work);
 }
 
 int py_round_int(double x) {
@@ -244,8 +269,9 @@ void log_freq_smooth_matrix_banded(const std::vector<double>& zr, const std::vec
     if (k_lim <= 2) return;
 
     double df = (n_bins > 1) ? (freqs[1] - freqs[0]) : 1.0;
+    double safe_df = std::max(df, 1e-12);
     double f_start = std::max(30.0, df);
-    double f_top = std::max(200.0, freqs[k_lim - 1]);
+    double f_top = std::max(200.0, static_cast<double>(k_lim - 1) * df);
     constexpr size_t kNK = 36;
     std::array<double, kNK> knots_hz{}, log_knots{};
     double log_s = std::log(f_start);
@@ -257,78 +283,108 @@ void log_freq_smooth_matrix_banded(const std::vector<double>& zr, const std::vec
         log_knots[m] = std::log2(knots_hz[m]);
     }
 
-    std::vector<double> kr(n_frames * kNK, 0.0), ki(n_frames * kNK, 0.0);
-    std::vector<double> gw(k_lim, 0.0);
+    std::array<size_t, kNK> k_lo{}, k_len{};
+    std::array<std::vector<double>, kNK> k_weights;
     for (size_t m = 0; m < kNK; ++m) {
         double fk = knots_hz[m];
-        double kb = fk / df;
-        double sig_b = std::max(1.0, std::max(min_hz, rel_bw * fk) / df);
+        double kb = fk / safe_df;
+        double sig_b = std::max(1.0, std::max(min_hz, rel_bw * fk) / safe_df);
         double inv2 = -0.5 / (sig_b * sig_b);
         int rad = static_cast<int>(std::min(k_lim - 1, static_cast<size_t>(std::ceil(2.3 * sig_b))));
         int kb_i = py_round_int(kb);
         size_t lo = static_cast<size_t>(std::max(0, kb_i - rad));
         size_t hi = static_cast<size_t>(std::min<int>(static_cast<int>(k_lim), kb_i + rad + 1));
+        size_t wlen = hi - lo;
+        k_lo[m] = lo;
+        k_len[m] = wlen;
+        k_weights[m].resize(wlen);
         double ws = 1e-18;
         for (size_t j = lo; j < hi; ++j) {
             double d = static_cast<double>(j) - kb;
             double g = std::exp(d * d * inv2);
-            gw[j - lo] = g;
+            k_weights[m][j - lo] = g;
             ws += g;
         }
         double inv_w = 1.0 / ws;
-        size_t wlen = hi - lo;
-        for (size_t j = 0; j < wlen; ++j) gw[j] *= inv_w;
+        for (size_t j = 0; j < wlen; ++j) k_weights[m][j] *= inv_w;
+    }
 
-        for (size_t f = 0; f < n_frames; ++f) {
-            const double* rr = &zr[f * n_bins + lo];
-            const double* ri = &zi[f * n_bins + lo];
+    std::vector<int> idx_j(k_lim, 0);
+    std::vector<double> t_val(k_lim, 0.0), omt_val(k_lim, 1.0);
+    for (size_t k = 0; k < k_lim; ++k) {
+        double lf = std::log2(std::max(static_cast<double>(k) * df, knots_hz[0]));
+        if (lf <= log_knots[0]) {
+            idx_j[k] = 0; t_val[k] = 0.0; omt_val[k] = 1.0;
+        } else if (lf >= log_knots[kNK - 1]) {
+            idx_j[k] = static_cast<int>(kNK) - 2; t_val[k] = 1.0; omt_val[k] = 0.0;
+        } else {
+            auto it = std::lower_bound(log_knots.begin(), log_knots.end(), lf);
+            int j = static_cast<int>(it - log_knots.begin()) - 1;
+            j = std::max(0, std::min<int>(static_cast<int>(kNK) - 2, j));
+            double t = std::max(0.0, std::min(1.0, (lf - log_knots[j]) / std::max(log_knots[j + 1] - log_knots[j], 1e-12)));
+            idx_j[k] = j; t_val[k] = t; omt_val[k] = 1.0 - t;
+        }
+    }
+
+    std::array<double, kNK> kr{}, ki{};
+    for (size_t f = 0; f < n_frames; ++f) {
+        size_t zrow = f * n_bins;
+        for (size_t m = 0; m < kNK; ++m) {
+            const double* rr = &zr[zrow + k_lo[m]];
+            const double* ri = &zi[zrow + k_lo[m]];
+            const double* gw = k_weights[m].data();
+            size_t wlen = k_len[m];
             double ar = 0.0, ai = 0.0;
             for (size_t j = 0; j < wlen; ++j) {
                 ar += rr[j] * gw[j];
                 ai += ri[j] * gw[j];
             }
-            kr[f * kNK + m] = ar;
-            ki[f * kNK + m] = ai;
+            kr[m] = ar;
+            ki[m] = ai;
         }
-    }
-
-    std::vector<int> mode(k_lim, 0), idx_j(k_lim, 0);
-    std::vector<double> t_val(k_lim, 0.0);
-    for (size_t k = 0; k < k_lim; ++k) {
-        double lf = std::log2(std::max(freqs[k], knots_hz[0]));
-        if (lf <= log_knots[0]) {
-            mode[k] = 0;
-        } else if (lf >= log_knots[kNK - 1]) {
-            mode[k] = 1;
-        } else {
-            auto it = std::lower_bound(log_knots.begin(), log_knots.end(), lf);
-            int j = static_cast<int>(it - log_knots.begin()) - 1;
-            j = std::max(0, std::min<int>(static_cast<int>(kNK) - 2, j));
-            mode[k] = 2;
-            idx_j[k] = j;
-            t_val[k] = (lf - log_knots[j]) / std::max(log_knots[j + 1] - log_knots[j], 1e-12);
-        }
-    }
-
-    for (size_t f = 0; f < n_frames; ++f) {
-        size_t krow = f * kNK;
-        size_t orow = f * n_bins;
         for (size_t k = 0; k < k_lim; ++k) {
-            if (mode[k] == 0) {
-                out_r[orow + k] = kr[krow];
-                out_i[orow + k] = ki[krow];
-            } else if (mode[k] == 1) {
-                out_r[orow + k] = kr[krow + kNK - 1];
-                out_i[orow + k] = ki[krow + kNK - 1];
-            } else {
-                int j = idx_j[k];
-                double t = t_val[k];
-                double omt = 1.0 - t;
-                out_r[orow + k] = omt * kr[krow + j] + t * kr[krow + j + 1];
-                out_i[orow + k] = omt * ki[krow + j] + t * ki[krow + j + 1];
-            }
+            int j = idx_j[k];
+            double omt = omt_val[k], t = t_val[k];
+            out_r[zrow + k] = omt * kr[j] + t * kr[j + 1];
+            out_i[zrow + k] = omt * ki[j] + t * ki[j + 1];
         }
     }
+}
+
+void smooth_complex_log_freq(const std::vector<double>& zr, const std::vector<double>& zi,
+                             const std::vector<double>& freqs, double rel_bw, double min_hz,
+                             std::vector<double>& out_r, std::vector<double>& out_i,
+                             size_t k_max = std::numeric_limits<size_t>::max()) {
+    size_t n_bins = freqs.size();
+    size_t km = std::min(n_bins > 0 ? n_bins - 1 : 0, k_max);
+    if (km + 1 <= 2) {
+        out_r = zr;
+        out_i = zi;
+        return;
+    }
+    log_freq_smooth_matrix_banded(zr, zi, 1, n_bins, freqs, km, rel_bw, min_hz, out_r, out_i);
+}
+
+std::vector<double> allpass_fir_from_unit_spectrum(const std::vector<double>& hr,
+                                                   const std::vector<double>& hi,
+                                                   size_t n_fft, size_t n_taps) {
+    RealFftPlan plan(n_fft);
+    std::vector<double> z_r(n_fft / 2), z_i(n_fft / 2), h_full(n_fft);
+    plan.irfft(hr.data(), hi.data(), h_full.data(), z_r.data(), z_i.data());
+    size_t mid = n_fft / 2;
+    size_t half = n_taps / 2;
+    auto win = make_tukey(n_taps, 0.25);
+    std::vector<double> fir(n_taps);
+    double e = 1e-18;
+    for (size_t i = 0; i < n_taps; ++i) {
+        size_t shifted = mid - half + i;
+        size_t orig = (shifted < mid) ? (shifted + mid) : (shifted - mid);
+        fir[i] = h_full[orig] * win[i];
+        e += fir[i] * fir[i];
+    }
+    double inv_n = 1.0 / std::sqrt(e);
+    for (double& v : fir) v *= inv_n;
+    return fir;
 }
 
 std::vector<double> solve_whittaker_spline(const std::vector<double>& obs,
@@ -408,28 +464,35 @@ std::pair<int, double> estimate_coarse_lag_samples(
     const std::vector<double>* external_weights = nullptr) {
     size_t n = std::min(ref.size(), tgt.size());
     if (n < 64 || max_delay_ms <= 0.0) return {0, 0.0};
+    int dec = (sr >= 16000) ? 2 : 1;
+    int sr_c = sr / dec;
+    std::vector<double> r_c = (dec > 1) ? decimate_fir(ref, dec, 4) : ref;
+    std::vector<double> t_c = (dec > 1) ? decimate_fir(tgt, dec, 4) : tgt;
+    size_t nc = std::min(r_c.size(), t_c.size());
+
     size_t need_win = std::max<size_t>(
-        (sr <= 24000) ? 4096 : 8192,
-        static_cast<size_t>(std::ceil(4.0 * max_delay_ms * static_cast<double>(sr) / 1000.0)));
+        2048,
+        static_cast<size_t>(std::ceil(4.0 * max_delay_ms * static_cast<double>(sr_c) / 1000.0)));
     size_t win_c = size_t(1) << static_cast<size_t>(std::ceil(std::log2(static_cast<double>(std::max<size_t>(256, need_win)))));
-    win_c = std::min<size_t>(win_c, (sr <= 24000) ? 16384 : 32768);
+    win_c = std::min<size_t>(win_c, 8192);
     size_t n_fft_c = 2 * win_c;
-    size_t hop_c = win_c / 2;
+    size_t hop_c = win_c;
     size_t nb = n_fft_c / 2 + 1;
     auto hw = make_hann(win_c);
-    auto freqs = make_rfft_freqs(n_fft_c, sr);
-    auto bmask = make_cosine_band_mask(freqs, f_lo, std::min(f_hi, sr * 0.44));
+    auto freqs = make_rfft_freqs(n_fft_c, sr_c);
+    auto bmask = make_cosine_band_mask(freqs, f_lo, std::min(f_hi, sr_c * 0.44));
     std::vector<size_t> band_bins;
     for (size_t k = 0; k < nb; ++k) if (bmask[k] > 0.5) band_bins.push_back(k);
 
-    size_t nf = (n < win_c) ? 1 : (1 + (n - win_c) / hop_c);
+    size_t nf = (nc < win_c) ? 1 : (1 + (nc - win_c) / hop_c);
     std::vector<double> ew_frames(nf, 1.0);
-    if (external_weights && external_weights->size() > 1) {
+    bool has_ew = (external_weights && external_weights->size() > 1);
+    if (has_ew) {
         const auto& ew = *external_weights;
-        double span_e = std::max(static_cast<double>(n) / static_cast<double>(sr), 1e-6);
+        double span_e = std::max(static_cast<double>(nc) / static_cast<double>(sr_c), 1e-6);
         size_t elen = ew.size();
         for (size_t f = 0; f < nf; ++f) {
-            double tc = (static_cast<double>(f * hop_c) + 0.5 * static_cast<double>(win_c)) / static_cast<double>(sr);
+            double tc = (static_cast<double>(f * hop_c) + 0.5 * static_cast<double>(win_c)) / static_cast<double>(sr_c);
             double pos = (tc / span_e) * static_cast<double>(elen - 1);
             size_t i0 = static_cast<size_t>(std::max<long>(0, std::min<long>(static_cast<long>(elen) - 2, static_cast<long>(std::floor(pos)))));
             double fr = std::max(0.0, std::min(1.0, pos - static_cast<double>(i0)));
@@ -442,9 +505,9 @@ std::pair<int, double> estimate_coarse_lag_samples(
     std::vector<double> er(nf), et(nf), frame(win_c), z_re(n_fft_c / 2), z_im(n_fft_c / 2);
     for (size_t f = 0; f < nf; ++f) {
         size_t s = f * hop_c;
-        size_t avail = (s < n) ? std::min(win_c, n - s) : 0;
+        size_t avail = (s < nc) ? std::min(win_c, nc - s) : 0;
         std::fill(frame.begin(), frame.end(), 0.0);
-        for (size_t i = 0; i < avail; ++i) frame[i] = ref[s + i] * hw[i];
+        for (size_t i = 0; i < avail; ++i) frame[i] = r_c[s + i] * hw[i];
         plan.rfft(frame.data(), win_c, &xr_re[f * nb], &xr_im[f * nb], z_re.data(), z_im.data());
         double px = 1e-18;
         for (size_t k : band_bins) {
@@ -454,7 +517,7 @@ std::pair<int, double> estimate_coarse_lag_samples(
         er[f] = 10.0 * std::log10(px);
 
         std::fill(frame.begin(), frame.end(), 0.0);
-        for (size_t i = 0; i < avail; ++i) frame[i] = tgt[s + i] * hw[i];
+        for (size_t i = 0; i < avail; ++i) frame[i] = t_c[s + i] * hw[i];
         plan.rfft(frame.data(), win_c, &yt_re[f * nb], &yt_im[f * nb], z_re.data(), z_im.data());
         double py = 1e-18;
         for (size_t k : band_bins) {
@@ -466,6 +529,16 @@ std::pair<int, double> estimate_coarse_lag_samples(
 
     double p95_r = percentile_vec(er, 95.0);
     double p95_t = percentile_vec(et, 95.0);
+    if (has_ew) {
+        std::vector<double> er_ew, et_ew;
+        for (size_t f = 0; f < nf; ++f) {
+            if (ew_frames[f] > 0.25) { er_ew.push_back(er[f]); et_ew.push_back(et[f]); }
+        }
+        if (er_ew.size() >= 2) {
+            p95_r = percentile_vec(er_ew, 95.0);
+            p95_t = percentile_vec(et_ew, 95.0);
+        }
+    }
     std::vector<double> sxy_r(nb, 0.0), sxy_i(nb, 0.0), sxx(nb, 0.0), syy(nb, 0.0);
     double w_sum = 0.0;
     for (size_t f = 0; f < nf; ++f) {
@@ -485,12 +558,13 @@ std::pair<int, double> estimate_coarse_lag_samples(
     if (w_sum <= 1e-6) {
         for (size_t f = 0; f < nf; ++f) {
             size_t row = f * nb;
+            double wf = ew_frames[f];
             for (size_t k = 0; k < nb; ++k) {
                 double xr = xr_re[row + k], xi = xr_im[row + k], yr = yt_re[row + k], yi = yt_im[row + k];
-                sxy_r[k] += xr * yr + xi * yi;
-                sxy_i[k] += xr * yi - xi * yr;
-                sxx[k] += xr * xr + xi * xi;
-                syy[k] += yr * yr + yi * yi;
+                sxy_r[k] += wf * (xr * yr + xi * yi);
+                sxy_i[k] += wf * (xr * yi - xi * yr);
+                sxx[k] += wf * (xr * xr + xi * xi);
+                syy[k] += wf * (yr * yr + yi * yi);
             }
         }
     }
@@ -509,7 +583,7 @@ std::pair<int, double> estimate_coarse_lag_samples(
     }
     plan.irfft(g_r.data(), g_i.data(), corr.data(), z_re.data(), z_im.data());
 
-    size_t k_max = std::min(win_c - 2, std::max<size_t>(8, static_cast<size_t>(std::ceil(max_delay_ms * static_cast<double>(sr) / 1000.0))));
+    size_t k_max = std::min(win_c - 2, std::max<size_t>(8, static_cast<size_t>(std::ceil(max_delay_ms * static_cast<double>(sr_c) / 1000.0))));
     size_t nl = 2 * k_max + 1;
     std::vector<double> abs_sub(nl), dev(nl);
     double pk = 0.0;
@@ -527,19 +601,22 @@ std::pair<int, double> estimate_coarse_lag_samples(
     double med = median_copy(abs_sub.data(), nl, scratch);
     for (size_t i = 0; i < nl; ++i) dev[i] = std::abs(abs_sub[i] - med);
     double mad = median_copy(dev.data(), nl, scratch) + 1e-12;
-    return {static_cast<int>(pk_i) - static_cast<int>(k_max), (pk - med) / mad};
+    return {(static_cast<int>(pk_i) - static_cast<int>(k_max)) * dec, (pk - med) / mad};
 }
 
 bool check_coherent_lock(const std::vector<double>& ref, const std::vector<double>& tgt_time,
                          int sr, double f_lo, double f_hi) {
-    size_t n = std::min(ref.size(), tgt_time.size());
-    size_t win = (sr <= 24000) ? 2048 : 4096;
+    int sr_l = (sr > 20000) ? 16000 : sr;
+    std::vector<double> r = (sr_l != sr) ? downsample_to(ref, sr, sr_l) : ref;
+    std::vector<double> t = (sr_l != sr) ? downsample_to(tgt_time, sr, sr_l) : tgt_time;
+    size_t n = std::min(r.size(), t.size());
+    size_t win = 1024;
     size_t n_fft = 2 * win;
-    size_t hop = win / 2;
+    size_t hop = win;
     size_t nb = n_fft / 2 + 1;
     auto hw = make_hann(win);
-    auto freqs = make_rfft_freqs(n_fft, sr);
-    auto bmask = make_cosine_band_mask(freqs, f_lo, std::min(f_hi, sr * 0.44));
+    auto freqs = make_rfft_freqs(n_fft, sr_l);
+    auto bmask = make_cosine_band_mask(freqs, f_lo, std::min(f_hi, sr_l * 0.44));
     std::vector<size_t> band_bins;
     for (size_t k = 0; k < nb; ++k) if (bmask[k] > 0.5) band_bins.push_back(k);
 
@@ -553,15 +630,15 @@ bool check_coherent_lock(const std::vector<double>& ref, const std::vector<doubl
         size_t avail = (s < n) ? std::min(win, n - s) : 0;
         double ex = 0.0, ey = 0.0;
         for (size_t i = 0; i < avail; ++i) {
-            ex += ref[s + i] * ref[s + i];
-            ey += tgt_time[s + i] * tgt_time[s + i];
+            ex += r[s + i] * r[s + i];
+            ey += t[s + i] * t[s + i];
         }
         if (ex / static_cast<double>(win) < 1e-12 || ey / static_cast<double>(win) < 1e-12) continue;
         std::fill(frame.begin(), frame.end(), 0.0);
-        for (size_t i = 0; i < avail; ++i) frame[i] = ref[s + i] * hw[i];
+        for (size_t i = 0; i < avail; ++i) frame[i] = r[s + i] * hw[i];
         plan.rfft(frame.data(), win, xr.data(), xi.data(), z_re.data(), z_im.data());
         std::fill(frame.begin(), frame.end(), 0.0);
-        for (size_t i = 0; i < avail; ++i) frame[i] = tgt_time[s + i] * hw[i];
+        for (size_t i = 0; i < avail; ++i) frame[i] = t[s + i] * hw[i];
         plan.rfft(frame.data(), win, yr.data(), yi.data(), z_re.data(), z_im.data());
         for (size_t k = 0; k < nb; ++k) {
             sxy_r[k] += xr[k] * yr[k] + xi[k] * yi[k];
@@ -573,46 +650,45 @@ bool check_coherent_lock(const std::vector<double>& ref, const std::vector<doubl
     }
     if (n_act == 0) return false;
 
-    double coh_sum = 0.0;
-    std::vector<double> bmags(band_bins.size()), scratch;
-    for (size_t bi = 0; bi < band_bins.size(); ++bi) {
-        size_t k = band_bins[bi];
+    double coh_sum = 0.0, mag_sum = 0.0;
+    for (size_t k : band_bins) {
         double mag = std::hypot(sxy_r[k], sxy_i[k]);
-        bmags[bi] = mag;
+        mag_sum += mag;
         coh_sum += std::max(0.0, std::min(1.0, (mag * mag) / (sxx[k] * syy[k] + 1e-18)));
     }
     double mean_coh = !band_bins.empty() ? (coh_sum / static_cast<double>(band_bins.size())) : 0.0;
-    double med_m = (!bmags.empty() ? median_copy(bmags.data(), bmags.size(), scratch) : 0.0) + 1e-12;
+    double mean_mag = (!band_bins.empty() ? (mag_sum / static_cast<double>(band_bins.size())) : 0.0) + 1e-12;
     std::vector<double> g_r(nb, 0.0), g_i(nb, 0.0), corr(n_fft);
     for (size_t k = 0; k < nb; ++k) {
         if (bmask[k] <= 0.0) continue;
         double mag = std::hypot(sxy_r[k], sxy_i[k]);
         double coh = std::max(0.0, std::min(1.0, (mag * mag) / (sxx[k] * syy[k] + 1e-18)));
-        double gain = (std::sqrt(coh) * bmask[k]) / (mag + 0.15 * med_m + 1e-12);
+        double gain = (std::sqrt(coh) * bmask[k]) / (mag + 0.15 * mean_mag + 1e-12);
         g_r[k] = sxy_r[k] * gain;
         g_i[k] = sxy_i[k] * gain;
     }
     plan.irfft(g_r.data(), g_i.data(), corr.data(), z_re.data(), z_im.data());
 
-    size_t k_max = std::min(win - 2, std::max<size_t>(16, static_cast<size_t>(std::llround(0.025 * sr))));
+    size_t k_max = std::min(win - 2, std::max<size_t>(16, static_cast<size_t>(std::llround(0.025 * sr_l))));
     size_t nl = 2 * k_max + 1;
-    std::vector<double> abs_sub(nl), dev(nl);
+    std::vector<double> abs_sub(nl), dev(nl), scratch;
     for (size_t i = 0; i < k_max; ++i) abs_sub[i] = std::abs(corr[n_fft - k_max + i]);
     for (size_t i = 0; i <= k_max; ++i) abs_sub[k_max + i] = std::abs(corr[i]);
     double med = median_copy(abs_sub.data(), nl, scratch);
     for (size_t i = 0; i < nl; ++i) dev[i] = std::abs(abs_sub[i] - med);
     double mad = median_copy(dev.data(), nl, scratch) + 1e-12;
-    size_t r0 = std::min(k_max, std::max<size_t>(2, static_cast<size_t>(std::llround(0.0025 * sr))));
+    size_t r0 = std::min(k_max, std::max<size_t>(2, static_cast<size_t>(std::llround(0.0025 * sr_l))));
     double pk0 = 0.0;
     for (size_t i = k_max - r0; i <= k_max + r0; ++i) pk0 = std::max(pk0, abs_sub[i]);
     double psr0 = (pk0 - med) / mad;
     double coh_floor = std::max(0.08, 1.5 / static_cast<double>(std::max<size_t>(1, n_act)));
-    return !(psr0 < 12.0 || mean_coh < 0.04 || (psr0 < 22.0 && mean_coh < coh_floor));
+    return !(psr0 < 8.5 || mean_coh < 0.04 || (psr0 < 22.0 && mean_coh < coh_floor));
 }
 
 GccVolume compute_gcc_cost_volume(const std::vector<double>& ref, const std::vector<double>& tgt,
                                   int sr, double max_delay_ms, double f_lo, double f_hi,
-                                  double win_ms, double hop_ms, size_t up_lag = 2) {
+                                  double win_ms, double hop_ms, size_t up_lag = 2,
+                                  const std::vector<double>* external_weights = nullptr) {
     size_t n_fft_base = size_t(1) << static_cast<size_t>(std::llround(std::log2(
         std::max(256.0, std::round(win_ms * sr / 1000.0)))));
     size_t min_nfft_lag = size_t(1) << static_cast<size_t>(std::ceil(std::log2(
@@ -678,7 +754,7 @@ GccVolume compute_gcc_cost_volume(const std::vector<double>& ref, const std::vec
         }
         e_ref_db[f] = 10.0 * std::log10(ex);
         e_tgt_db[f] = 10.0 * std::log10(ey);
-        double med_m = median_copy(bmags.data(), bmags.size(), scratch) + 1e-12;
+        double med_m = (!bmags.empty() ? median_copy(bmags.data(), bmags.size(), scratch) : 0.0) + 1e-12;
 
         std::fill(g_r.begin(), g_r.end(), 0.0);
         std::fill(g_i.begin(), g_i.end(), 0.0);
@@ -697,35 +773,50 @@ GccVolume compute_gcc_cost_volume(const std::vector<double>& ref, const std::vec
         for (size_t i = 0; i <= k_max; ++i) vol.C[crow + k_max + i] = corr[i] * static_cast<double>(up_lag);
     }
 
+    bool use_ew = (external_weights && external_weights->size() == nf);
     double p95_r = percentile_vec(e_ref_db, 95.0);
     double p95_t = percentile_vec(e_tgt_db, 95.0);
-    std::vector<double> ratio_db(nf), strong_r;
-    for (size_t f = 0; f < nf; ++f) {
-        ratio_db[f] = e_ref_db[f] - e_tgt_db[f];
-        if (e_ref_db[f] >= p95_r - 14.0 && e_tgt_db[f] >= p95_t - 18.0) strong_r.push_back(ratio_db[f]);
+    if (use_ew) {
+        std::vector<double> er_ew, et_ew;
+        for (size_t f = 0; f < nf; ++f) {
+            if ((*external_weights)[f] > 0.25) { er_ew.push_back(e_ref_db[f]); et_ew.push_back(e_tgt_db[f]); }
+        }
+        if (er_ew.size() >= 3) {
+            p95_r = percentile_vec(er_ew, 95.0);
+            p95_t = percentile_vec(et_ew, 95.0);
+        }
     }
-    double med_ratio = !strong_r.empty()
-                           ? median_copy(strong_r.data(), strong_r.size(), scratch)
-                           : median_copy(ratio_db.data(), ratio_db.size(), scratch);
+
+    std::vector<double> ratio_db(nf), strong_r;
+    double med_ratio = 0.0;
+    if (!use_ew) {
+        for (size_t f = 0; f < nf; ++f) {
+            ratio_db[f] = e_ref_db[f] - e_tgt_db[f];
+            if (e_ref_db[f] >= p95_r - 14.0 && e_tgt_db[f] >= p95_t - 18.0) strong_r.push_back(ratio_db[f]);
+        }
+        med_ratio = !strong_r.empty()
+                        ? median_copy(strong_r.data(), strong_r.size(), scratch)
+                        : median_copy(ratio_db.data(), ratio_db.size(), scratch);
+    }
 
     vol.w.resize(nf);
-    std::vector<double> abs_r(n_lags), dev_r(n_lags);
+    double inv_nl = 1.0 / static_cast<double>(n_lags);
     for (size_t f = 0; f < nf; ++f) {
         double ar = std::max(0.0, std::min(1.0, (e_ref_db[f] - (p95_r - 24.0)) / 10.0));
         double at = std::max(0.0, std::min(1.0, (e_tgt_db[f] - (p95_t - 24.0)) / 10.0));
-        double wd = std::max(0.0, std::min(1.0, (ratio_db[f] - (med_ratio - 12.0)) / 6.0));
+        double wd = use_ew ? 1.0 : std::max(0.0, std::min(1.0, (ratio_db[f] - (med_ratio - 12.0)) / 6.0));
         size_t crow = f * n_lags;
-        double pk = 0.0;
+        double pk = 0.0, sum_a = 0.0, sum_a2 = 0.0;
         for (size_t i = 0; i < n_lags; ++i) {
             double a = std::abs(vol.C[crow + i]);
-            abs_r[i] = a;
             if (a > pk) pk = a;
+            sum_a += a;
+            sum_a2 += a * a;
         }
-        double med = median_copy(abs_r.data(), n_lags, scratch);
-        for (size_t i = 0; i < n_lags; ++i) dev_r[i] = std::abs(abs_r[i] - med);
-        double mad = median_copy(dev_r.data(), n_lags, scratch) + 1e-12;
-        double psr = (pk - med) / mad;
-        vol.w[f] = ar * at * wd * std::max(0.0, std::min(1.0, (psr - 3.0) / 8.0));
+        double mu = sum_a * inv_nl;
+        double sd = std::sqrt(std::max(sum_a2 * inv_nl - mu * mu, 0.0)) + 1e-12;
+        double psr = (pk - mu) / sd;
+        vol.w[f] = ar * at * wd * std::max(0.0, std::min(1.0, (psr - 2.2) / 5.5));
     }
 
     vol.times_s.resize(nf);
@@ -756,10 +847,10 @@ std::vector<double> resample_variable_delay(const std::vector<double>& audio_in,
     size_t n = std::min(audio.size(), delay.size());
     if (n == 0) return {};
 
-    static const std::vector<double> tbl = build_kaiser_sinc_table(256, 8, 5.0);
+    static const std::vector<double> tbl = build_kaiser_sinc_table(2048, 8, 5.0);
     constexpr int kHalfW = 8;
     constexpr size_t kTaps = 16;
-    constexpr int kPhases = 256;
+    constexpr int kPhases = 2048;
     constexpr int kPad = 2 * kHalfW + 4;
 
     std::vector<double> xpad(n + 2 * kPad, 0.0);
@@ -774,19 +865,12 @@ std::vector<double> resample_variable_delay(const std::vector<double>& audio_in,
         double u = std::max(u_min, std::min(u_max, static_cast<double>(i) + delay[i]));
         int i0 = static_cast<int>(std::floor(u));
         double frac = u - static_cast<double>(i0);
-        double pf_full = frac * static_cast<double>(kPhases);
-        int p0 = std::max(0, std::min(kPhases - 1, static_cast<int>(std::floor(pf_full))));
-        double pf = pf_full - static_cast<double>(p0);
-        double om = 1.0 - pf;
-        const double* r0 = &tbl[static_cast<size_t>(p0) * kTaps];
-        const double* r1 = r0 + kTaps;
+        int p = std::max(0, std::min(kPhases, static_cast<int>(std::floor(frac * static_cast<double>(kPhases) + 0.5))));
+        const double* row = &tbl[static_cast<size_t>(p) * kTaps];
         const double* xb = &xpad[static_cast<size_t>(i0 + base_shift)];
-        double acc0 = 0.0, acc1 = 0.0;
-        for (size_t j = 0; j < kTaps; ++j) {
-            acc0 += xb[j] * r0[j];
-            acc1 += xb[j] * r1[j];
-        }
-        out[i] = om * acc0 + pf * acc1;
+        double acc = 0.0;
+        for (size_t j = 0; j < kTaps; ++j) acc += xb[j] * row[j];
+        out[i] = acc;
     }
     return out;
 }
@@ -846,7 +930,7 @@ CoherenceMetrics compute_coherence_metrics(const std::vector<double>& ref_in,
                                       (e_incoh / static_cast<double>(n) + 1e-18));
 
     size_t n_fft = (sr <= 24000) ? 1024 : 2048;
-    size_t hop = n_fft / 4;
+    size_t hop = n_fft / 2;
     auto X = compute_stft(rn, n_fft, hop);
     auto Y = compute_stft(tn, n_fft, hop);
     auto freqs = make_rfft_freqs(n_fft, sr);
@@ -913,7 +997,7 @@ std::vector<double> estimate_allpass_phase_fir(const std::vector<double>& ref,
                                                const std::vector<double>& tgt_time_aligned,
                                                int sr, double f_lo, double f_hi, double strength) {
     size_t n_fft = (sr <= 24000) ? 2048 : 4096;
-    size_t hop = n_fft / 4;
+    size_t hop = n_fft / 2;
     auto X = compute_stft(ref, n_fft, hop);
     auto Y = compute_stft(tgt_time_aligned, n_fft, hop);
     auto freqs = make_rfft_freqs(n_fft, sr);
@@ -951,6 +1035,12 @@ std::vector<double> estimate_allpass_phase_fir(const std::vector<double>& ref,
         }
     }
     auto bmask = make_cosine_band_mask(freqs, f_lo, std::min(f_hi, sr * 0.44));
+    size_t last_nz = X.n_bins - 1;
+    bool found_nz = false;
+    for (size_t k = 0; k < X.n_bins; ++k) {
+        if (bmask[k] > 1e-6) { last_nz = k; found_nz = true; }
+    }
+    size_t k_max = std::min(X.n_bins - 1, found_nz ? (last_nz + 2) : (X.n_bins - 1));
     double str = std::max(0.0, std::min(1.0, strength));
     std::vector<double> zr(X.n_bins), zi(X.n_bins);
     for (size_t k = 0; k < X.n_bins; ++k) {
@@ -963,7 +1053,7 @@ std::vector<double> estimate_allpass_phase_fir(const std::vector<double>& ref,
     }
 
     std::vector<double> sm_r, sm_i;
-    smooth_complex_log_freq(zr, zi, freqs, 0.14, 40.0, sm_r, sm_i);
+    smooth_complex_log_freq(zr, zi, freqs, 0.14, 40.0, sm_r, sm_i, k_max);
     std::vector<double> hr(X.n_bins), hi(X.n_bins);
     for (size_t k = 0; k < X.n_bins; ++k) {
         double mg = std::max(std::hypot(sm_r[k], sm_i[k]), 1e-12);
@@ -973,25 +1063,8 @@ std::vector<double> estimate_allpass_phase_fir(const std::vector<double>& ref,
     hr[0] = 1.0; hi[0] = 0.0;
     hr.back() = 1.0; hi.back() = 0.0;
 
-    RealFftPlan plan(n_fft);
-    std::vector<double> z_r(n_fft / 2), z_i(n_fft / 2), h_full(n_fft);
-    plan.irfft(hr.data(), hi.data(), h_full.data(), z_r.data(), z_i.data());
-
-    size_t mid = n_fft / 2;
     size_t n_taps = (sr <= 24000) ? 1025 : 2049;
-    size_t half = n_taps / 2;
-    auto win = make_tukey(n_taps, 0.25);
-    std::vector<double> fir(n_taps);
-    double e = 1e-18;
-    for (size_t i = 0; i < n_taps; ++i) {
-        size_t shifted = mid - half + i;
-        size_t orig = (shifted < mid) ? (shifted + mid) : (shifted - mid);
-        fir[i] = h_full[orig] * win[i];
-        e += fir[i] * fir[i];
-    }
-    double inv_n = 1.0 / std::sqrt(e);
-    for (double& v : fir) v *= inv_n;
-    return fir;
+    return allpass_fir_from_unit_spectrum(hr, hi, n_fft, n_taps);
 }
 
 std::vector<double> apply_dynamic_allpass_phase(const std::vector<double>& ref_in,
@@ -1003,12 +1076,19 @@ std::vector<double> apply_dynamic_allpass_phase(const std::vector<double>& ref_i
     std::vector<double> r = sanitize_audio(std::vector<double>(ref_in.begin(), ref_in.begin() + static_cast<std::ptrdiff_t>(n)));
     std::vector<double> y = sanitize_audio(std::vector<double>(tgt_in.begin(), tgt_in.begin() + static_cast<std::ptrdiff_t>(n)));
 
-    if (out_global_fir) *out_global_fir = estimate_allpass_phase_fir(r, y, sr, f_lo, f_hi, strength);
+    size_t n_fft_fir = (sr <= 24000) ? 2048 : 4096;
+    size_t n_taps = (sr <= 24000) ? 1025 : 2049;
     if (out_drift_deg) *out_drift_deg = 0.0;
-    if (strength <= 1e-4 || n < static_cast<size_t>(0.15 * sr)) return y;
+    if (strength <= 1e-4 || n < static_cast<size_t>(0.15 * sr)) {
+        if (out_global_fir) {
+            out_global_fir->assign(n_taps, 0.0);
+            (*out_global_fir)[n_taps / 2] = 1.0;
+        }
+        return y;
+    }
 
     size_t n_fft = (sr <= 24000) ? 1024 : 2048;
-    size_t hop = n_fft / 4;
+    size_t hop = n_fft / 2;
     auto hann = make_hann(n_fft);
     std::vector<double> win(n_fft);
     for (size_t i = 0; i < n_fft; ++i) win[i] = std::sqrt(hann[i]);
@@ -1090,12 +1170,34 @@ std::vector<double> apply_dynamic_allpass_phase(const std::vector<double>& ref_i
         zg_i[k] = wg * (-sr_i / (mag + 1e-18));
     }
     std::vector<double> hg_r, hg_i;
-    smooth_complex_log_freq(zg_r, zg_i, freqs_b, 0.14, 45.0, hg_r, hg_i);
+    smooth_complex_log_freq(zg_r, zg_i, freqs_b, 0.14, 45.0, hg_r, hg_i, k_max);
     for (size_t k = 0; k < k_lim; ++k) {
         double mg = std::max(std::hypot(hg_r[k], hg_i[k]), 1e-12);
         hg_r[k] /= mg; hg_i[k] /= mg;
     }
     hg_r[0] = 1.0; hg_i[0] = 0.0;
+
+    if (out_global_fir) {
+        std::vector<double> hf_r(n_bins, 1.0), hf_i(n_bins, 0.0);
+        for (size_t k = 0; k < k_lim; ++k) { hf_r[k] = hg_r[k]; hf_i[k] = hg_i[k]; }
+        hf_r[n_bins - 1] = 1.0; hf_i[n_bins - 1] = 0.0;
+        size_t nb_glob = n_fft_fir / 2 + 1;
+        std::vector<double> hu_r(nb_glob), hu_i(nb_glob);
+        for (size_t k = 0; k < nb_glob; ++k) {
+            double pos = static_cast<double>(k) * 0.5;
+            size_t k0 = std::min(n_bins - 1, static_cast<size_t>(std::floor(pos)));
+            size_t k1 = std::min(n_bins - 1, k0 + 1);
+            double fr = pos - static_cast<double>(k0);
+            double hr = hf_r[k0] * (1.0 - fr) + hf_r[k1] * fr;
+            double hi = hf_i[k0] * (1.0 - fr) + hf_i[k1] * fr;
+            double mg = std::max(std::hypot(hr, hi), 1e-12);
+            hu_r[k] = hr / mg;
+            hu_i[k] = hi / mg;
+        }
+        hu_r[0] = 1.0; hu_i[0] = 0.0;
+        hu_r[nb_glob - 1] = 1.0; hu_i[nb_glob - 1] = 0.0;
+        *out_global_fir = allpass_fir_from_unit_spectrum(hu_r, hu_i, n_fft_fir, n_taps);
+    }
 
     double hop_s = static_cast<double>(hop) / static_cast<double>(sr);
     double tau_f = std::max(1.5, (0.72 * sigma_s) / std::max(hop_s, 1e-6));
@@ -1127,7 +1229,7 @@ std::vector<double> apply_dynamic_allpass_phase(const std::vector<double>& ref_i
 
     RealFftPlan plan(n_fft);
     std::vector<double> re_row(n_bins), im_row(n_bins), z_r(n_fft / 2), z_i(n_fft / 2), f_out(n_fft);
-    std::vector<double> out_pad(pad_len, 0.0), w_acc(pad_len, 0.0);
+    std::vector<double> out_pad(pad_len, 0.0);
     double drift_sq = 0.0;
     size_t drift_cnt = 0;
 
@@ -1161,13 +1263,13 @@ std::vector<double> apply_dynamic_allpass_phase(const std::vector<double>& ref_i
         size_t st = f * hop;
         for (size_t i = 0; i < n_fft; ++i) {
             out_pad[st + i] += f_out[i] * win[i];
-            w_acc[st + i] += hann[i];
         }
     }
 
     if (out_drift_deg) *out_drift_deg = (drift_cnt > 0) ? std::sqrt(drift_sq / static_cast<double>(drift_cnt)) : 0.0;
     std::vector<double> out(n);
-    for (size_t i = 0; i < n; ++i) out[i] = out_pad[n_fft + i] / std::max(w_acc[n_fft + i], 1e-12);
+    std::copy(out_pad.begin() + static_cast<std::ptrdiff_t>(n_fft),
+              out_pad.begin() + static_cast<std::ptrdiff_t>(n_fft + n), out.begin());
     return out;
 }
 
@@ -1200,7 +1302,7 @@ PhaseMatchResult align_pair(const std::vector<double>& ref_audio,
     if (opts.mode == AlignMode::Azimuth) {
         max_d = (opts.max_delay_ms > 0.0) ? opts.max_delay_ms : 3.0;
         f_lo = 200.0; f_hi = std::min(10000.0, sr * 0.44);
-        win_ms = 85.0; hop_ms = 21.0; max_vel = 1.5; v_ref = 2.0; lam_vel = 0.25; lam2 = 45.0;
+        win_ms = 85.0; hop_ms = 42.0; max_vel = 1.5; v_ref = 2.0; lam_vel = 0.25; lam2 = 12.0;
         phase_fhi = std::min(14000.0, sr * 0.44);
         sr_work = sr;
     } else if (opts.mode == AlignMode::Static) {
@@ -1213,22 +1315,22 @@ PhaseMatchResult align_pair(const std::vector<double>& ref_audio,
 
     res.metrics_before = compute_coherence_metrics(ref, tgt, sr, f_lo, f_hi);
 
-    auto ref_w = (sr_work != sr) ? resample_linear_sinc(ref, sr, sr_work) : ref;
-    auto tgt_w_orig = (sr_work != sr) ? resample_linear_sinc(tgt, sr, sr_work) : tgt;
+    auto ref_w = (sr_work != sr) ? downsample_to(ref, sr, sr_work) : ref;
+    auto tgt_w_orig = (sr_work != sr) ? downsample_to(tgt, sr, sr_work) : tgt;
     auto tgt_w = tgt_w_orig;
     double coarse_shift_s = 0.0;
     double fine_max_d = max_d;
     if (opts.mode != AlignMode::Azimuth && max_d > 15.0) {
         auto [k_c, psr_c] = estimate_coarse_lag_samples(ref_w, tgt_w_orig, sr_work, max_d, f_lo, f_hi, opts.external_weights);
         if (psr_c >= 5.5) {
-            if (std::abs(k_c) * 1000.0 / static_cast<double>(sr_work) > 10.0) {
+            if (std::abs(k_c) * 1000.0 / static_cast<double>(sr_work) > 3.0) {
                 tgt_w = shift_integer_samples(tgt_w_orig, k_c);
                 coarse_shift_s = static_cast<double>(k_c) / static_cast<double>(sr_work);
             }
-            fine_max_d = std::min(max_d, 25.0);
+            fine_max_d = std::min(max_d, 15.0);
         }
     }
-    auto vol = compute_gcc_cost_volume(ref_w, tgt_w, sr_work, fine_max_d, f_lo, f_hi, win_ms, hop_ms, 2);
+    auto vol = compute_gcc_cost_volume(ref_w, tgt_w, sr_work, fine_max_d, f_lo, f_hi, win_ms, hop_ms, 2, opts.external_weights);
     if (opts.external_weights && !opts.external_weights->empty()) {
         const auto& ew = *opts.external_weights;
         if (ew.size() == vol.w.size()) {
@@ -1270,72 +1372,158 @@ PhaseMatchResult align_pair(const std::vector<double>& ref_audio,
         std::fill(tau_smooth_s.begin(), tau_smooth_s.end(), tau_c);
         w_obs = uni ? std::vector<double>(vol.n_frames, 1.0) : vol.w;
     } else {
-        // Viterbi DP
+        // 2-stage 4x max-pooled corridor Viterbi DP (bit-exact with Python & TS!)
+        size_t nf = vol.n_frames;
+        size_t nl = vol.n_lags;
         double dt_ms = (vol.lag_s[1] - vol.lag_s[0]) * 1000.0;
-        int r_step = std::max(3, std::min<int>(static_cast<int>(vol.n_lags) / 4,
+        int r_step = std::max(3, std::min<int>(static_cast<int>(nl) / 4,
                               static_cast<int>(std::ceil((max_vel * 1.8 * vol.hop_s) / std::max(dt_ms, 1e-6)))));
-        std::vector<double> step_pen(static_cast<size_t>(2 * r_step + 1));
-        for (int dk = -r_step; dk <= r_step; ++dk) {
-            double vel = (dk * dt_ms) / std::max(vol.hop_s, 1e-6);
-            step_pen[static_cast<size_t>(dk + r_step)] = lam_vel * (vel / v_ref) * (vel / v_ref);
-        }
-        std::vector<double> fscale(vol.n_frames);
-        for (size_t f = 0; f < vol.n_frames; ++f) {
+        std::vector<double> fscale(nf);
+        std::vector<double> c_norm(nf * nl);
+        for (size_t f = 0; f < nf; ++f) {
             double mx = 0.0;
-            for (size_t k = 0; k < vol.n_lags; ++k) mx = std::max(mx, std::abs(vol.C[f * vol.n_lags + k]));
-            fscale[f] = mx + 1e-12;
+            size_t row = f * nl;
+            for (size_t k = 0; k < nl; ++k) mx = std::max(mx, std::abs(vol.C[row + k]));
+            double fs = mx + 1e-12;
+            fscale[f] = fs;
+            double inv_fs = 1.0 / fs;
+            for (size_t k = 0; k < nl; ++k) c_norm[row + k] = vol.C[row + k] * inv_fs;
         }
         std::vector<int> pol_list;
         if (opts.polarity_override != 0) pol_list.push_back(opts.polarity_override);
         else { pol_list.push_back(1); pol_list.push_back(-1); }
 
-        double best_tot = -1e18;
-        std::vector<int> best_path(vol.n_frames, 0);
-        std::vector<double> dp_prev(vol.n_lags), dp_cur(vol.n_lags);
-        std::vector<int16_t> bp(vol.n_frames * vol.n_lags, 0);
+        size_t pool = (nl >= 64) ? 4 : 2;
+        size_t n_c = (nl + pool - 1) / pool;
+        double dt_c_ms = dt_ms * static_cast<double>(pool);
+        int r_c = std::max(2, std::min<int>(static_cast<int>(n_c) / 4,
+                           static_cast<int>(std::ceil((max_vel * 1.8 * vol.hop_s) / std::max(dt_c_ms, 1e-6)))));
+        std::vector<double> step_pen_c(static_cast<size_t>(2 * r_c + 1));
+        for (int dk = -r_c; dk <= r_c; ++dk) {
+            double vel = (dk * dt_c_ms) / std::max(vol.hop_s, 1e-6);
+            step_pen_c[static_cast<size_t>(dk + r_c)] = lam_vel * (vel / v_ref) * (vel / v_ref);
+        }
+
+        struct CoarseRes { int pol; double score; std::vector<int> path; };
+        std::vector<CoarseRes> coarse_res;
+        std::vector<double> mc(nf * n_c), dp_cp(n_c), dp_cc(n_c);
+        std::vector<int16_t> bp_c(nf * n_c, 0);
 
         for (int pc : pol_list) {
-            double sc0 = (pc * vol.w[0]) / fscale[0];
-            for (size_t k = 0; k < vol.n_lags; ++k) dp_prev[k] = vol.C[k] * sc0;
-            for (size_t t = 1; t < vol.n_frames; ++t) {
-                size_t row = t * vol.n_lags;
-                double sc = (pc * vol.w[t]) / fscale[t];
-                for (int k = 0; k < static_cast<int>(vol.n_lags); ++k) {
-                    int dk_lo = std::max(-r_step, k - static_cast<int>(vol.n_lags) + 1);
-                    int dk_hi = std::min(r_step, k);
+            for (size_t t = 0; t < nf; ++t) {
+                size_t row = t * nl;
+                size_t crow = t * n_c;
+                for (size_t b = 0; b < n_c; ++b) {
+                    size_t k0 = b * pool;
+                    size_t k1 = std::min(nl, k0 + pool);
+                    double mx = -1e18;
+                    for (size_t k = k0; k < k1; ++k) {
+                        double v = pc * c_norm[row + k];
+                        if (v > mx) mx = v;
+                    }
+                    mc[crow + b] = mx;
+                }
+            }
+            for (size_t b = 0; b < n_c; ++b) dp_cp[b] = vol.w[0] * mc[b];
+            for (size_t t = 1; t < nf; ++t) {
+                size_t crow = t * n_c;
+                double wt = vol.w[t];
+                for (int b = 0; b < static_cast<int>(n_c); ++b) {
+                    int dk_lo = std::max(-r_c, b - static_cast<int>(n_c) + 1);
+                    int dk_hi = std::min(r_c, b);
                     double bv = -1e18;
                     int bdk = 0;
                     for (int dk = dk_lo; dk <= dk_hi; ++dk) {
-                        double cand = dp_prev[static_cast<size_t>(k - dk)] - step_pen[static_cast<size_t>(dk + r_step)];
+                        double cand = dp_cp[static_cast<size_t>(b - dk)] - step_pen_c[static_cast<size_t>(dk + r_c)];
                         if (cand > bv) { bv = cand; bdk = dk; }
                     }
-                    dp_cur[static_cast<size_t>(k)] = vol.C[row + static_cast<size_t>(k)] * sc + bv;
-                    bp[row + static_cast<size_t>(k)] = static_cast<int16_t>(bdk);
+                    dp_cc[static_cast<size_t>(b)] = wt * mc[crow + static_cast<size_t>(b)] + bv;
+                    bp_c[crow + static_cast<size_t>(b)] = static_cast<int16_t>(bdk);
                 }
-                dp_prev.swap(dp_cur);
+                dp_cp.swap(dp_cc);
             }
-            size_t end_k = static_cast<size_t>(std::max_element(dp_prev.begin(), dp_prev.end()) - dp_prev.begin());
-            if (dp_prev[end_k] > best_tot) {
-                best_tot = dp_prev[end_k];
+            size_t end_b = static_cast<size_t>(std::max_element(dp_cp.begin(), dp_cp.end()) - dp_cp.begin());
+            std::vector<int> path_c(nf, 0);
+            int bc = static_cast<int>(end_b);
+            for (size_t t = nf; t-- > 0;) {
+                path_c[t] = bc;
+                int sh = bp_c[t * n_c + static_cast<size_t>(bc)];
+                bc = std::max(0, std::min<int>(static_cast<int>(n_c) - 1, bc - sh));
+            }
+            coarse_res.push_back({pc, dp_cp[end_b], std::move(path_c)});
+        }
+        std::sort(coarse_res.begin(), coarse_res.end(), [](const CoarseRes& a, const CoarseRes& b) {
+            return a.score > b.score;
+        });
+
+        std::vector<const CoarseRes*> refine_list;
+        refine_list.push_back(&coarse_res[0]);
+        if (coarse_res.size() > 1 && coarse_res[1].score >= coarse_res[0].score - 0.12 * std::abs(coarse_res[0].score) - 1e-6) {
+            refine_list.push_back(&coarse_res[1]);
+        }
+
+        constexpr int kHalfW = 6;
+        constexpr size_t kCW = 2 * kHalfW + 1;
+        double vel_coef = lam_vel * (dt_ms / std::max(vol.hop_s, 1e-6) / v_ref) * (dt_ms / std::max(vol.hop_s, 1e-6) / v_ref);
+        double best_tot = -1e18;
+        std::vector<int> best_path(nf, 0);
+        std::vector<int> k_grid(nf * kCW);
+        std::vector<double> dp_p(kCW), dp_c(kCW);
+        std::vector<int16_t> bp_f(nf * kCW, 0);
+
+        for (const CoarseRes* cr : refine_list) {
+            int pc = cr->pol;
+            for (size_t t = 0; t < nf; ++t) {
+                int kc = std::min<int>(static_cast<int>(nl) - 1, cr->path[t] * static_cast<int>(pool) + static_cast<int>(pool) / 2);
+                size_t grow = t * kCW;
+                for (int j = 0; j < static_cast<int>(kCW); ++j) {
+                    k_grid[grow + static_cast<size_t>(j)] = std::max(0, std::min<int>(static_cast<int>(nl) - 1, kc - kHalfW + j));
+                }
+            }
+            for (size_t j = 0; j < kCW; ++j) {
+                dp_p[j] = vol.w[0] * pc * c_norm[static_cast<size_t>(k_grid[j])];
+            }
+            for (size_t t = 1; t < nf; ++t) {
+                size_t crow = t * nl;
+                size_t grow = t * kCW;
+                size_t prow = (t - 1) * kCW;
+                double wt = vol.w[t];
+                for (size_t j = 0; j < kCW; ++j) {
+                    int kj = k_grid[grow + j];
+                    double bv = -1e18;
+                    int bp_best = 0;
+                    for (size_t i = 0; i < kCW; ++i) {
+                        int dk = kj - k_grid[prow + i];
+                        if (std::abs(dk) > r_step) continue;
+                        double cand = dp_p[i] - vel_coef * static_cast<double>(dk) * static_cast<double>(dk);
+                        if (cand > bv) { bv = cand; bp_best = static_cast<int>(i); }
+                    }
+                    dp_c[j] = wt * pc * c_norm[crow + static_cast<size_t>(kj)] + bv;
+                    bp_f[grow + j] = static_cast<int16_t>(bp_best);
+                }
+                dp_p.swap(dp_c);
+            }
+            size_t end_j = static_cast<size_t>(std::max_element(dp_p.begin(), dp_p.end()) - dp_p.begin());
+            if (dp_p[end_j] > best_tot) {
+                best_tot = dp_p[end_j];
                 pol = pc;
-                int kc = static_cast<int>(end_k);
-                for (size_t t = vol.n_frames; t-- > 0;) {
-                    best_path[t] = kc;
-                    int sh = bp[t * vol.n_lags + static_cast<size_t>(kc)];
-                    kc = std::max(0, std::min<int>(static_cast<int>(vol.n_lags) - 1, kc - sh));
+                int jc = static_cast<int>(end_j);
+                for (size_t t = nf; t-- > 0;) {
+                    best_path[t] = k_grid[t * kCW + static_cast<size_t>(jc)];
+                    jc = bp_f[t * kCW + static_cast<size_t>(jc)];
                 }
             }
         }
 
-        std::vector<double> tau_obs(vol.n_frames);
+        std::vector<double> tau_obs(nf);
         double dt_s = vol.lag_s[1] - vol.lag_s[0];
-        for (size_t t = 0; t < vol.n_frames; ++t) {
+        for (size_t t = 0; t < nf; ++t) {
             size_t k = static_cast<size_t>(best_path[t]);
-            double val = pol * vol.C[t * vol.n_lags + k];
+            double val = pol * vol.C[t * nl + k];
             double frac = 0.0;
-            if (k > 0 && k + 1 < vol.n_lags) {
-                double cm = pol * vol.C[t * vol.n_lags + k - 1];
-                double cp = pol * vol.C[t * vol.n_lags + k + 1];
+            if (k > 0 && k + 1 < nl) {
+                double cm = pol * vol.C[t * nl + k - 1];
+                double cp = pol * vol.C[t * nl + k + 1];
                 double den = cm - 2.0 * val + cp;
                 if (den < -1e-12) frac = std::max(-0.5, std::min(0.5, 0.5 * (cm - cp) / den));
             }
@@ -1345,7 +1533,7 @@ PhaseMatchResult align_pair(const std::vector<double>& ref_audio,
         }
         double wtot = std::accumulate(w_obs.begin(), w_obs.end(), 0.0);
         if (wtot < 1e-6) {
-            tau_smooth_s.assign(vol.n_frames, 0.0);
+            tau_smooth_s.assign(nf, 0.0);
         } else {
             tau_smooth_s = solve_whittaker_spline(tau_obs, w_obs, lam2, 0.04);
             if (coarse_shift_s != 0.0) {

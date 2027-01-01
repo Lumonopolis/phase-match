@@ -1,4 +1,4 @@
-import { fftConvolveSame, getHann, irfft, irfftInto, rfftFreqs, rfftInto } from "./fft.js";
+import { fftConvolveSame, getHann, irfft, irfftInto, rfftFreqs, rfftInto, rfftWindowedInto } from "./fft.js";
 
 export type AlignMode = "dynamic" | "static" | "azimuth";
 export type MultiMicStrategy = "lavs_to_boom" | "boom_to_lavs";
@@ -92,6 +92,162 @@ export interface MultiMicResult {
 }
 
 const SINC_TABLE_CACHE = new Map<string, Float64Array>();
+const DECIM_KERNEL_CACHE = new Map<string, Float64Array>();
+const SQRT_HANN_CACHE = new Map<number, Float64Array>();
+
+interface LogKnotPlan {
+  nK: number;
+  kLim: number;
+  kLo: Int32Array;
+  kLen: Int32Array;
+  kWeights: Float64Array[];
+  jIdx: Int32Array;
+  tW: Float64Array;
+  omT: Float64Array;
+}
+const LOG_KNOT_CACHE = new Map<string, LogKnotPlan>();
+
+function getSqrtHann(n: number): Float64Array {
+  let w = SQRT_HANN_CACHE.get(n);
+  if (!w) {
+    const h = getHann(n);
+    w = new Float64Array(n);
+    for (let i = 0; i < n; i++) w[i] = Math.sqrt(h[i]);
+    SQRT_HANN_CACHE.set(n, w);
+  }
+  return w;
+}
+
+function getDecimKernel(step: number, halfK: number): Float64Array {
+  const key = `${step}_${halfK}`;
+  let k = DECIM_KERNEL_CACHE.get(key);
+  if (k) return k;
+  const len = 2 * halfK + 1;
+  k = new Float64Array(len);
+  const cutoff = 0.9 / step;
+  let wSum = 0;
+  for (let m = -halfK; m <= halfK; m++) {
+    const u = Math.PI * cutoff * m;
+    const sinc = m === 0 ? 1.0 : Math.sin(u) / u;
+    const win = 0.54 + 0.46 * Math.cos((Math.PI * m) / (halfK + 1));
+    const v = sinc * win;
+    k[m + halfK] = v;
+    wSum += v;
+  }
+  const inv = 1.0 / wSum;
+  for (let i = 0; i < len; i++) k[i] *= inv;
+  DECIM_KERNEL_CACHE.set(key, k);
+  return k;
+}
+
+function decimateFir(x: Float64Array, step: number, halfK = 8): Float64Array {
+  const n = x.length;
+  if (step <= 1 || n === 0) return x.slice();
+  const k = getDecimKernel(step, halfK);
+  const outLen = Math.floor((n + step - 1) / step);
+  const out = new Float64Array(outLen);
+  const k0 = k[halfK];
+  const last = n - 1;
+  if (halfK === 8) {
+    const k1 = k[9], k2 = k[10], k3 = k[11], k4 = k[12], k5 = k[13], k6 = k[14], k7 = k[15], k8 = k[16];
+    const iStart = Math.min(outLen, Math.ceil(8 / step));
+    const iEnd = Math.max(iStart, Math.min(outLen, Math.floor((last - 8) / step) + 1));
+    for (let i = 0; i < iStart; i++) {
+      const c = i * step;
+      let acc = k0 * x[c > last ? last : c];
+      for (let j = 1; j <= 8; j++) {
+        const iL = c - j < 0 ? 0 : c - j > last ? last : c - j;
+        const iR = c + j < 0 ? 0 : c + j > last ? last : c + j;
+        acc += k[8 + j] * (x[iL] + x[iR]);
+      }
+      out[i] = acc;
+    }
+    for (let i = iStart; i < iEnd; i++) {
+      const c = i * step;
+      out[i] =
+        k0 * x[c] +
+        k1 * (x[c - 1] + x[c + 1]) +
+        k2 * (x[c - 2] + x[c + 2]) +
+        k3 * (x[c - 3] + x[c + 3]) +
+        k4 * (x[c - 4] + x[c + 4]) +
+        k5 * (x[c - 5] + x[c + 5]) +
+        k6 * (x[c - 6] + x[c + 6]) +
+        k7 * (x[c - 7] + x[c + 7]) +
+        k8 * (x[c - 8] + x[c + 8]);
+    }
+    for (let i = iEnd; i < outLen; i++) {
+      const c = i * step;
+      let acc = k0 * x[c > last ? last : c];
+      for (let j = 1; j <= 8; j++) {
+        const iL = c - j < 0 ? 0 : c - j > last ? last : c - j;
+        const iR = c + j < 0 ? 0 : c + j > last ? last : c + j;
+        acc += k[8 + j] * (x[iL] + x[iR]);
+      }
+      out[i] = acc;
+    }
+    return out;
+  }
+  for (let i = 0; i < outLen; i++) {
+    const c = i * step;
+    if (c >= halfK && c + halfK <= last) {
+      let acc = k0 * x[c];
+      for (let j = 1; j <= halfK; j++) acc += k[halfK + j] * (x[c - j] + x[c + j]);
+      out[i] = acc;
+    } else {
+      let acc = k0 * x[c > last ? last : c];
+      for (let j = 1; j <= halfK; j++) {
+        const iL = c - j < 0 ? 0 : c - j > last ? last : c - j;
+        const iR = c + j < 0 ? 0 : c + j > last ? last : c + j;
+        acc += k[halfK + j] * (x[iL] + x[iR]);
+      }
+      out[i] = acc;
+    }
+  }
+  return out;
+}
+
+function downsampleTo(x: Float64Array, sr: number, srWork: number): Float64Array {
+  if (srWork === sr) return x;
+  if (sr > srWork && sr % srWork === 0) return decimateFir(x, sr / srWork, 8);
+  return resampleLinearSinc(x, sr, srWork);
+}
+
+/** O(n) Hoare quickselect (matches exact float64 median without full O(n log n) sort). */
+function quickselect(a: Float64Array, k: number, left = 0, right = a.length - 1): number {
+  let lo = left;
+  let hi = right;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const pivot = a[mid];
+    let i = lo;
+    let j = hi;
+    while (i <= j) {
+      while (a[i] < pivot) i++;
+      while (a[j] > pivot) j--;
+      if (i <= j) {
+        const tmp = a[i];
+        a[i] = a[j];
+        a[j] = tmp;
+        i++;
+        j--;
+      }
+    }
+    if (k <= j) hi = j;
+    else if (k >= i) lo = i;
+    else break;
+  }
+  return a[k];
+}
+
+function fastMedianScratch(buf: Float64Array, len: number): number {
+  if (len === 0) return 0;
+  const mid = len >> 1;
+  const hi = quickselect(buf, mid, 0, len - 1);
+  if (len & 1) return hi;
+  let lo = -Infinity;
+  for (let i = 0; i < mid; i++) if (buf[i] > lo) lo = buf[i];
+  return 0.5 * (lo + hi);
+}
 
 function besselI0(x: number): number {
   const halfX = 0.5 * x;
@@ -144,7 +300,7 @@ export function resampleVariableDelay(audioIn: Float64Array | Float32Array, dela
 
   const halfW = 8;
   const taps = 16;
-  const nPhases = 256;
+  const nPhases = 2048;
   const tbl = getKaiserSincTable(nPhases, halfW, 5.0);
   const pad = 2 * halfW + 4;
   const xPad = new Float64Array(n + 2 * pad);
@@ -160,26 +316,26 @@ export function resampleVariableDelay(audioIn: Float64Array | Float32Array, dela
     if (u < uMin) u = uMin;
     else if (u > uMax) u = uMax;
     const i0 = Math.floor(u);
-    const frac = u - i0;
-    const pfFull = frac * nPhases;
-    let p0 = Math.floor(pfFull);
-    if (p0 < 0) p0 = 0;
-    else if (p0 > nPhases - 1) p0 = nPhases - 1;
-    const pf = pfFull - p0;
-    const omPf = 1 - pf;
-    const row0 = p0 * taps;
-    const row1 = row0 + taps;
-    const xBase = i0 + baseShift;
-    let acc0 = 0;
-    let acc1 = 0;
-    for (let j = 0; j < 16; j += 4) {
-      const xb = xBase + j;
-      const r0 = row0 + j;
-      const r1 = row1 + j;
-      acc0 += xPad[xb] * tbl[r0] + xPad[xb + 1] * tbl[r0 + 1] + xPad[xb + 2] * tbl[r0 + 2] + xPad[xb + 3] * tbl[r0 + 3];
-      acc1 += xPad[xb] * tbl[r1] + xPad[xb + 1] * tbl[r1 + 1] + xPad[xb + 2] * tbl[r1 + 2] + xPad[xb + 3] * tbl[r1 + 3];
-    }
-    out[i] = omPf * acc0 + pf * acc1;
+    const p = Math.floor((u - i0) * nPhases + 0.5);
+    const row = p * taps;
+    const xb = i0 + baseShift;
+    out[i] =
+      xPad[xb] * tbl[row] +
+      xPad[xb + 1] * tbl[row + 1] +
+      xPad[xb + 2] * tbl[row + 2] +
+      xPad[xb + 3] * tbl[row + 3] +
+      xPad[xb + 4] * tbl[row + 4] +
+      xPad[xb + 5] * tbl[row + 5] +
+      xPad[xb + 6] * tbl[row + 6] +
+      xPad[xb + 7] * tbl[row + 7] +
+      xPad[xb + 8] * tbl[row + 8] +
+      xPad[xb + 9] * tbl[row + 9] +
+      xPad[xb + 10] * tbl[row + 10] +
+      xPad[xb + 11] * tbl[row + 11] +
+      xPad[xb + 12] * tbl[row + 12] +
+      xPad[xb + 13] * tbl[row + 13] +
+      xPad[xb + 14] * tbl[row + 14] +
+      xPad[xb + 15] * tbl[row + 15];
   }
   return out;
 }
@@ -282,19 +438,11 @@ function stftFrames(xIn: Float64Array, nFft: number, hop: number): { re: Float64
   const win = getHann(nFft);
   const re = new Float64Array(nFrames * nBins);
   const im = new Float64Array(nFrames * nBins);
-  const frameBuf = new Float64Array(nFft);
   const zRe = new Float64Array(m);
   const zIm = new Float64Array(m);
-  const reRow = new Float64Array(nBins);
-  const imRow = new Float64Array(nBins);
 
   for (let f = 0; f < nFrames; f++) {
-    const start = f * hop;
-    for (let i = 0; i < nFft; i++) frameBuf[i] = x[start + i] * win[i];
-    rfftInto(frameBuf, nFft, nFft, zRe, zIm, reRow, imRow);
-    const row = f * nBins;
-    re.set(reRow, row);
-    im.set(imRow, row);
+    rfftWindowedInto(x, f * hop, win, nFft, zRe, zIm, re, im, f * nBins);
   }
   return { re, im, nFrames, nBins };
 }
@@ -358,27 +506,31 @@ function estimateCoarseLagSamples(
   fHi: number,
   externalWeights?: Float64Array
 ): { lagSamples: number; psr: number } {
-  const n = Math.min(ref.length, tgt.length);
-  if (n < 64 || maxDelayMs <= 0) return { lagSamples: 0, psr: 0 };
-  const needWin = Math.max(sr <= 24000 ? 4096 : 8192, Math.ceil((4.0 * maxDelayMs * sr) / 1000));
-  const maxWin = sr <= 24000 ? 16384 : 32768;
-  const winC = Math.min(maxWin, 1 << Math.ceil(Math.log2(Math.max(256, needWin))));
+  const nOrig = Math.min(ref.length, tgt.length);
+  if (nOrig < 64 || maxDelayMs <= 0) return { lagSamples: 0, psr: 0 };
+  const dec = sr >= 16000 ? 2 : 1;
+  const r = dec > 1 ? decimateFir(ref.subarray(0, nOrig), dec, 4) : ref.subarray(0, nOrig);
+  const t = dec > 1 ? decimateFir(tgt.subarray(0, nOrig), dec, 4) : tgt.subarray(0, nOrig);
+  const srC = sr / dec;
+  const n = Math.min(r.length, t.length);
+  const needWin = Math.max(2048, Math.ceil((4.0 * maxDelayMs * srC) / 1000));
+  const winC = Math.min(8192, 1 << Math.ceil(Math.log2(Math.max(256, needWin))));
   const nFftC = 2 * winC;
-  const hopC = winC >> 1;
+  const hopC = winC;
   const nBins = (nFftC >> 1) + 1;
   const hw = getHann(winC);
-  const freqs = rfftFreqs(nFftC, sr);
-  const bmask = cosineBandMask(freqs, fLo, Math.min(fHi, sr * 0.44));
+  const freqs = rfftFreqs(nFftC, srC);
+  const bmask = cosineBandMask(freqs, fLo, Math.min(fHi, srC * 0.44));
   const bandBins: number[] = [];
   for (let k = 0; k < nBins; k++) if (bmask[k] > 0.5) bandBins.push(k);
 
   const nFrames = n < winC ? 1 : 1 + Math.floor((n - winC) / hopC);
   const ewFrames = new Float64Array(nFrames).fill(1.0);
   if (externalWeights && externalWeights.length > 1) {
-    const spanE = Math.max(n / sr, 1e-6);
+    const spanE = Math.max(n / srC, 1e-6);
     const eLen = externalWeights.length;
     for (let f = 0; f < nFrames; f++) {
-      const tc = (f * hopC + 0.5 * winC) / sr;
+      const tc = (f * hopC + 0.5 * winC) / srC;
       const pos = (tc / spanE) * (eLen - 1);
       const i0 = Math.max(0, Math.min(eLen - 2, Math.floor(pos)));
       const fr = Math.max(0, Math.min(1, pos - i0));
@@ -401,8 +553,8 @@ function estimateCoarseLagSamples(
   for (let f = 0; f < nFrames; f++) {
     const s = f * hopC;
     const avail = Math.min(winC, Math.max(0, n - s));
-    frameBuf.fill(0);
-    for (let i = 0; i < avail; i++) frameBuf[i] = ref[s + i] * hw[i];
+    if (avail < winC) frameBuf.fill(0);
+    for (let i = 0; i < avail; i++) frameBuf[i] = r[s + i] * hw[i];
     rfftInto(frameBuf, winC, nFftC, zRe, zIm, reRow, imRow);
     const row = f * nBins;
     xrRe.set(reRow, row);
@@ -414,8 +566,8 @@ function estimateCoarseLagSamples(
     }
     er[f] = 10 * Math.log10(px);
 
-    frameBuf.fill(0);
-    for (let i = 0; i < avail; i++) frameBuf[i] = tgt[s + i] * hw[i];
+    if (avail < winC) frameBuf.fill(0);
+    for (let i = 0; i < avail; i++) frameBuf[i] = t[s + i] * hw[i];
     rfftInto(frameBuf, winC, nFftC, zRe, zIm, reRow, imRow);
     ytRe.set(reRow, row);
     ytIm.set(imRow, row);
@@ -427,8 +579,24 @@ function estimateCoarseLagSamples(
     et[f] = 10 * Math.log10(py);
   }
 
-  const p95R = percentile(er, 95);
-  const p95T = percentile(et, 95);
+  let p95R: number;
+  let p95T: number;
+  if (externalWeights) {
+    const erSel: number[] = [];
+    const etSel: number[] = [];
+    for (let f = 0; f < nFrames; f++) {
+      if (ewFrames[f] > 0.25) {
+        erSel.push(er[f]);
+        etSel.push(et[f]);
+      }
+    }
+    p95R = erSel.length > 0 ? percentile(erSel, 95) : percentile(er, 95);
+    p95T = etSel.length > 0 ? percentile(etSel, 95) : percentile(et, 95);
+  } else {
+    p95R = percentile(er, 95);
+    p95T = percentile(et, 95);
+  }
+
   const sxyRe = new Float64Array(nBins);
   const sxyIm = new Float64Array(nBins);
   const sxx = new Float64Array(nBins);
@@ -451,14 +619,18 @@ function estimateCoarseLagSamples(
     wSum += wf;
   }
   if (wSum <= 1e-6) {
+    let ewSum = 0;
+    for (let f = 0; f < nFrames; f++) ewSum += ewFrames[f];
+    const useEw = ewSum > 1e-6;
     for (let f = 0; f < nFrames; f++) {
+      const wf = useEw ? ewFrames[f] : 1.0;
       const row = f * nBins;
       for (let k = 0; k < nBins; k++) {
         const xr = xrRe[row + k], xi = xrIm[row + k], yr = ytRe[row + k], yi = ytIm[row + k];
-        sxyRe[k] += xr * yr + xi * yi;
-        sxyIm[k] += xr * yi - xi * yr;
-        sxx[k] += xr * xr + xi * xi;
-        syy[k] += yr * yr + yi * yi;
+        sxyRe[k] += wf * (xr * yr + xi * yi);
+        sxyIm[k] += wf * (xr * yi - xi * yr);
+        sxx[k] += wf * (xr * xr + xi * xi);
+        syy[k] += wf * (yr * yr + yi * yi);
       }
     }
   }
@@ -466,15 +638,15 @@ function estimateCoarseLagSamples(
   const bandMags = new Float64Array(bandBins.length);
   for (let bi = 0; bi < bandBins.length; bi++) {
     const k = bandBins[bi];
-    bandMags[bi] = Math.hypot(sxyRe[k], sxyIm[k]);
+    bandMags[bi] = Math.sqrt(sxyRe[k] * sxyRe[k] + sxyIm[k] * sxyIm[k]);
   }
-  const medMag = (bandBins.length > 0 ? median(bandMags) : 0) + 1e-12;
+  const medMag = (bandBins.length > 0 ? fastMedianScratch(bandMags, bandBins.length) : 0) + 1e-12;
   const gRe = new Float64Array(nBins);
   const gIm = new Float64Array(nBins);
   for (let k = 0; k < nBins; k++) {
     const bm = bmask[k];
     if (bm <= 0) continue;
-    const mag = Math.hypot(sxyRe[k], sxyIm[k]);
+    const mag = Math.sqrt(sxyRe[k] * sxyRe[k] + sxyIm[k] * sxyIm[k]);
     const coh = Math.max(0, Math.min(1, (mag * mag) / (sxx[k] * syy[k] + 1e-18)));
     const gain = (Math.sqrt(coh) * bm) / (mag + 0.15 * medMag + 1e-12);
     gRe[k] = sxyRe[k] * gain;
@@ -483,7 +655,7 @@ function estimateCoarseLagSamples(
   const corr = new Float64Array(nFftC);
   irfftInto(gRe, gIm, nFftC, zRe, zIm, corr);
 
-  const kMax = Math.min(winC - 2, Math.max(8, Math.ceil((maxDelayMs * sr) / 1000)));
+  const kMax = Math.min(winC - 2, Math.max(8, Math.ceil((maxDelayMs * srC) / 1000)));
   const nLags = 2 * kMax + 1;
   const absSub = new Float64Array(nLags);
   let pk = 0;
@@ -498,11 +670,11 @@ function estimateCoarseLagSamples(
     absSub[kMax + i] = a;
     if (a > pk) { pk = a; pkI = kMax + i; }
   }
-  const med = median(absSub);
-  const dev = new Float64Array(nLags);
-  for (let i = 0; i < nLags; i++) dev[i] = Math.abs(absSub[i] - med);
-  const mad = median(dev) + 1e-12;
-  return { lagSamples: pkI - kMax, psr: (pk - med) / mad };
+  const scratch = absSub.slice();
+  const med = fastMedianScratch(scratch, nLags);
+  for (let i = 0; i < nLags; i++) scratch[i] = Math.abs(absSub[i] - med);
+  const mad = fastMedianScratch(scratch, nLags) + 1e-12;
+  return { lagSamples: (pkI - kMax) * dec, psr: (pk - med) / mad };
 }
 
 function checkCoherentLock(
@@ -512,14 +684,17 @@ function checkCoherentLock(
   fLo: number,
   fHi: number
 ): boolean {
-  const n = Math.min(ref.length, tgtTime.length);
-  const win = sr <= 24000 ? 2048 : 4096;
+  const srL = sr > 20000 ? 16000 : sr;
+  const r = srL !== sr ? downsampleTo(ref, sr, srL) : ref;
+  const t = srL !== sr ? downsampleTo(tgtTime, sr, srL) : tgtTime;
+  const n = Math.min(r.length, t.length);
+  const win = 1024;
   const nFft = 2 * win;
-  const hop = win >> 1;
+  const hop = win;
   const nBins = (nFft >> 1) + 1;
   const hw = getHann(win);
-  const freqs = rfftFreqs(nFft, sr);
-  const bmask = cosineBandMask(freqs, fLo, Math.min(fHi, sr * 0.44));
+  const freqs = rfftFreqs(nFft, srL);
+  const bmask = cosineBandMask(freqs, fLo, Math.min(fHi, srL * 0.44));
   const bandBins: number[] = [];
   for (let k = 0; k < nBins; k++) if (bmask[k] > 0.5) bandBins.push(k);
 
@@ -542,16 +717,16 @@ function checkCoherentLock(
     const avail = Math.min(win, Math.max(0, n - s));
     let ex = 0, ey = 0;
     for (let i = 0; i < avail; i++) {
-      const a = ref[s + i], b = tgtTime[s + i];
+      const a = r[s + i], b = t[s + i];
       ex += a * a;
       ey += b * b;
     }
     if (ex / win < 1e-12 || ey / win < 1e-12) continue;
-    frameBuf.fill(0);
-    for (let i = 0; i < avail; i++) frameBuf[i] = ref[s + i] * hw[i];
+    if (avail < win) frameBuf.fill(0);
+    for (let i = 0; i < avail; i++) frameBuf[i] = r[s + i] * hw[i];
     rfftInto(frameBuf, win, nFft, zRe, zIm, xRe, xIm);
-    frameBuf.fill(0);
-    for (let i = 0; i < avail; i++) frameBuf[i] = tgtTime[s + i] * hw[i];
+    if (avail < win) frameBuf.fill(0);
+    for (let i = 0; i < avail; i++) frameBuf[i] = t[s + i] * hw[i];
     rfftInto(frameBuf, win, nFft, zRe, zIm, yRe, yIm);
     for (let k = 0; k < nBins; k++) {
       const xr = xRe[k], xi = xIm[k], yr = yRe[k], yi = yIm[k];
@@ -565,44 +740,44 @@ function checkCoherentLock(
   if (nAct === 0) return false;
 
   let cohSum = 0;
-  const bandMags = new Float64Array(bandBins.length);
+  let magSum = 0;
   for (let bi = 0; bi < bandBins.length; bi++) {
     const k = bandBins[bi];
-    const mag = Math.hypot(sxyRe[k], sxyIm[k]);
-    bandMags[bi] = mag;
+    const mag = Math.sqrt(sxyRe[k] * sxyRe[k] + sxyIm[k] * sxyIm[k]);
+    magSum += mag;
     cohSum += Math.max(0, Math.min(1, (mag * mag) / (sxx[k] * syy[k] + 1e-18)));
   }
   const meanCoh = bandBins.length > 0 ? cohSum / bandBins.length : 0;
-  const medMag = (bandBins.length > 0 ? median(bandMags) : 0) + 1e-12;
+  const meanMag = (bandBins.length > 0 ? magSum / bandBins.length : 0) + 1e-12;
   const gRe = new Float64Array(nBins);
   const gIm = new Float64Array(nBins);
   for (let k = 0; k < nBins; k++) {
     const bm = bmask[k];
     if (bm <= 0) continue;
-    const mag = Math.hypot(sxyRe[k], sxyIm[k]);
+    const mag = Math.sqrt(sxyRe[k] * sxyRe[k] + sxyIm[k] * sxyIm[k]);
     const coh = Math.max(0, Math.min(1, (mag * mag) / (sxx[k] * syy[k] + 1e-18)));
-    const gain = (Math.sqrt(coh) * bm) / (mag + 0.15 * medMag + 1e-12);
+    const gain = (Math.sqrt(coh) * bm) / (mag + 0.15 * meanMag + 1e-12);
     gRe[k] = sxyRe[k] * gain;
     gIm[k] = sxyIm[k] * gain;
   }
   const corr = new Float64Array(nFft);
   irfftInto(gRe, gIm, nFft, zRe, zIm, corr);
 
-  const kMax = Math.min(win - 2, Math.max(16, Math.round(0.025 * sr)));
+  const kMax = Math.min(win - 2, Math.max(16, Math.round(0.025 * srL)));
   const nLags = 2 * kMax + 1;
   const absSub = new Float64Array(nLags);
   for (let i = 0; i < kMax; i++) absSub[i] = Math.abs(corr[nFft - kMax + i]);
   for (let i = 0; i <= kMax; i++) absSub[kMax + i] = Math.abs(corr[i]);
-  const med = median(absSub);
-  const dev = new Float64Array(nLags);
-  for (let i = 0; i < nLags; i++) dev[i] = Math.abs(absSub[i] - med);
-  const mad = median(dev) + 1e-12;
-  const r0 = Math.min(kMax, Math.max(2, Math.round(0.0025 * sr)));
+  const scratch = absSub.slice();
+  const med = fastMedianScratch(scratch, nLags);
+  for (let i = 0; i < nLags; i++) scratch[i] = Math.abs(absSub[i] - med);
+  const mad = fastMedianScratch(scratch, nLags) + 1e-12;
+  const r0 = Math.min(kMax, Math.max(2, Math.round(0.0025 * srL)));
   let pk0 = 0;
   for (let i = kMax - r0; i <= kMax + r0; i++) if (absSub[i] > pk0) pk0 = absSub[i];
   const psr0 = (pk0 - med) / mad;
   const cohFloor = Math.max(0.08, 1.5 / Math.max(nAct, 1));
-  return !(psr0 < 12.0 || meanCoh < 0.04 || (psr0 < 22.0 && meanCoh < cohFloor));
+  return !(psr0 < 8.5 || meanCoh < 0.04 || (psr0 < 22.0 && meanCoh < cohFloor));
 }
 
 function computeGccCostVolume(
@@ -614,7 +789,8 @@ function computeGccCostVolume(
   fHi: number,
   winMs: number,
   hopMs: number,
-  upsampleLag = 2
+  upsampleLag = 2,
+  externalWeights?: Float64Array
 ): GccVolume {
   const nFftBase = 1 << Math.round(Math.log2(Math.max(256, Math.round((winMs * sr) / 1000))));
   const minNfftLag = 1 << Math.ceil(Math.log2(Math.max(256, Math.ceil((2.5 * maxDelayMs * sr) / 1000))));
@@ -635,7 +811,7 @@ function computeGccCostVolume(
   const rawYy = new Float64Array(nFrames * nBins);
   for (let i = 0; i < rawXx.length; i++) {
     const xr = X.re[i], xi = X.im[i], yr = Y.re[i], yi = Y.im[i];
-    rawXyRe[i] = xr * yr + xi * yi; // conj(X) * Y
+    rawXyRe[i] = xr * yr + xi * yi;
     rawXyIm[i] = xr * yi - xi * yr;
     rawXx[i] = xr * xr + xi * xi;
     rawYy[i] = yr * yr + yi * yi;
@@ -648,6 +824,7 @@ function computeGccCostVolume(
 
   const bandBins: number[] = [];
   for (let k = 0; k < nBins; k++) if (bmask[k] > 0.5) bandBins.push(k);
+  const nBand = bandBins.length;
 
   const nLagFft = nFft * upsampleLag;
   const nLagBins = (nLagFft >> 1) + 1;
@@ -663,7 +840,7 @@ function computeGccCostVolume(
   const zRe = new Float64Array(nLagFft >> 1);
   const zIm = new Float64Array(nLagFft >> 1);
   const corrRow = new Float64Array(nLagFft);
-  const bandMags = new Float64Array(bandBins.length);
+  const bandMags = new Float64Array(nBand);
 
   const eRefDb = new Float64Array(nFrames);
   const eTgtDb = new Float64Array(nFrames);
@@ -672,17 +849,18 @@ function computeGccCostVolume(
     const row = f * nBins;
     let ex = 1e-18;
     let ey = 1e-18;
-    for (let bi = 0; bi < bandBins.length; bi++) {
+    for (let bi = 0; bi < nBand; bi++) {
       const k = bandBins[bi];
       const idx = row + k;
-      bandMags[bi] = Math.hypot(SxyRe[idx], SxyIm[idx]);
+      const rr = SxyRe[idx], ii = SxyIm[idx];
+      bandMags[bi] = Math.sqrt(rr * rr + ii * ii);
       ex += Sxx[idx];
       ey += Syy[idx];
     }
     eRefDb[f] = 10 * Math.log10(ex);
     eTgtDb[f] = 10 * Math.log10(ey);
 
-    const medMag = (bandBins.length > 0 ? median(bandMags) : 0) + 1e-12;
+    const medMag = (nBand > 0 ? fastMedianScratch(bandMags, nBand) : 0) + 1e-12;
     gPadRe.fill(0);
     gPadIm.fill(0);
     for (let k = 0; k < nBins; k++) {
@@ -691,7 +869,7 @@ function computeGccCostVolume(
       const idx = row + k;
       const srRe = SxyRe[idx];
       const srIm = SxyIm[idx];
-      const mag = Math.hypot(srRe, srIm);
+      const mag = Math.sqrt(srRe * srRe + srIm * srIm);
       const coh = Math.max(0, Math.min(1, (mag * mag) / (Sxx[idx] * Syy[idx] + 1e-18)));
       const gain = (Math.sqrt(coh) * bm) / (mag + 0.15 * medMag + 1e-12);
       gPadRe[k] = srRe * gain;
@@ -703,42 +881,84 @@ function computeGccCostVolume(
     for (let i = 0; i <= kMax; i++) C[cRow + kMax + i] = corrRow[i] * upsampleLag;
   }
 
-  const p95Ref = percentile(eRefDb, 95);
-  const p95Tgt = percentile(eTgtDb, 95);
-  const ratioDb = new Float64Array(nFrames);
-  const strongRatios: number[] = [];
-  for (let f = 0; f < nFrames; f++) {
-    ratioDb[f] = eRefDb[f] - eTgtDb[f];
-    if (eRefDb[f] >= p95Ref - 14.0 && eTgtDb[f] >= p95Tgt - 18.0) strongRatios.push(ratioDb[f]);
-  }
-  const medRatio = strongRatios.length > 0 ? median(strongRatios) : median(ratioDb);
-
-  const w = new Float64Array(nFrames);
-  const absRow = new Float64Array(nLags);
-  const devRow = new Float64Array(nLags);
-  for (let f = 0; f < nFrames; f++) {
-    const actRef = Math.max(0, Math.min(1, (eRefDb[f] - (p95Ref - 24.0)) / 10.0));
-    const actTgt = Math.max(0, Math.min(1, (eTgtDb[f] - (p95Tgt - 24.0)) / 10.0));
-    const wDom = Math.max(0, Math.min(1, (ratioDb[f] - (medRatio - 12.0)) / 6.0));
-    const act = actRef * actTgt * wDom;
-
-    const cRow = f * nLags;
-    let pk = 0;
-    for (let i = 0; i < nLags; i++) {
-      const a = Math.abs(C[cRow + i]);
-      absRow[i] = a;
-      if (a > pk) pk = a;
-    }
-    const med = median(absRow);
-    for (let i = 0; i < nLags; i++) devRow[i] = Math.abs(absRow[i] - med);
-    const mad = median(devRow) + 1e-12;
-    const psr = (pk - med) / mad;
-    const wPsr = Math.max(0, Math.min(1, (psr - 3.0) / 8.0));
-    w[f] = act * wPsr;
-  }
-
   const timesS = new Float64Array(nFrames);
   for (let f = 0; f < nFrames; f++) timesS[f] = (f * hop + 0.5 * nFft) / sr;
+
+  let ewVec: Float64Array | null = null;
+  if (externalWeights) {
+    if (externalWeights.length === nFrames) {
+      ewVec = new Float64Array(nFrames);
+      for (let f = 0; f < nFrames; f++) ewVec[f] = Math.max(0, Math.min(1, externalWeights[f]));
+    } else if (externalWeights.length > 1) {
+      ewVec = new Float64Array(nFrames);
+      const t0w = timesS[0];
+      const spanW = Math.max(timesS[nFrames - 1] - t0w, 1e-18);
+      for (let f = 0; f < nFrames; f++) {
+        const pos = ((timesS[f] - t0w) / spanW) * (externalWeights.length - 1);
+        const i0 = Math.max(0, Math.min(externalWeights.length - 2, Math.floor(pos)));
+        const fr = Math.max(0, Math.min(1, pos - i0));
+        ewVec[f] = Math.max(0, Math.min(1, externalWeights[i0] * (1 - fr) + externalWeights[i0 + 1] * fr));
+      }
+    }
+  }
+
+  const w = new Float64Array(nFrames);
+  if (ewVec) {
+    const rSel: number[] = [];
+    const tSel: number[] = [];
+    for (let f = 0; f < nFrames; f++) {
+      if (ewVec[f] > 0.25) {
+        rSel.push(eRefDb[f]);
+        tSel.push(eTgtDb[f]);
+      }
+    }
+    const p95Ref = rSel.length > 0 ? percentile(rSel, 95) : percentile(eRefDb, 95);
+    const p95Tgt = tSel.length > 0 ? percentile(tSel, 95) : percentile(eTgtDb, 95);
+    for (let f = 0; f < nFrames; f++) {
+      const actRef = Math.max(0, Math.min(1, (eRefDb[f] - (p95Ref - 24.0)) / 10.0));
+      const actTgt = Math.max(0, Math.min(1, (eTgtDb[f] - (p95Tgt - 24.0)) / 10.0));
+      w[f] = actRef * actTgt * ewVec[f];
+    }
+  } else {
+    const p95Ref = percentile(eRefDb, 95);
+    const p95Tgt = percentile(eTgtDb, 95);
+    const ratioDb = new Float64Array(nFrames);
+    const strongRatios: number[] = [];
+    for (let f = 0; f < nFrames; f++) {
+      ratioDb[f] = eRefDb[f] - eTgtDb[f];
+      if (eRefDb[f] >= p95Ref - 14.0 && eTgtDb[f] >= p95Tgt - 18.0) strongRatios.push(ratioDb[f]);
+    }
+    const medRatio = strongRatios.length > 0 ? median(strongRatios) : median(ratioDb);
+    for (let f = 0; f < nFrames; f++) {
+      const actRef = Math.max(0, Math.min(1, (eRefDb[f] - (p95Ref - 24.0)) / 10.0));
+      const actTgt = Math.max(0, Math.min(1, (eTgtDb[f] - (p95Tgt - 24.0)) / 10.0));
+      const wDom = Math.max(0, Math.min(1, (ratioDb[f] - (medRatio - 12.0)) / 6.0));
+      w[f] = actRef * actTgt * wDom;
+    }
+  }
+
+  const invLags = 1 / nLags;
+  for (let f = 0; f < nFrames; f++) {
+    const cRow = f * nLags;
+    let pk = 0;
+    let sumA = 0;
+    for (let i = 0; i < nLags; i++) {
+      const a = Math.abs(C[cRow + i]);
+      if (a > pk) pk = a;
+      sumA += a;
+    }
+    const mu = sumA * invLags;
+    let sumSq = 0;
+    for (let i = 0; i < nLags; i++) {
+      const d = Math.abs(C[cRow + i]) - mu;
+      sumSq += d * d;
+    }
+    const sd = Math.sqrt(sumSq * invLags) + 1e-12;
+    const psr = (pk - mu) / sd;
+    const wPsr = Math.max(0, Math.min(1, (psr - 2.2) / 5.5));
+    w[f] *= wPsr;
+  }
+
   return { C, nFrames, nLags, lagS, w, timesS, hopS };
 }
 
@@ -809,13 +1029,6 @@ function viterbiDelayTrack(
   const { C, nFrames, nLags, lagS, w, hopS } = vol;
   const dtLagMs = (lagS[1] - lagS[0]) * 1000;
   const rStep = Math.max(3, Math.min(nLags >> 2, Math.ceil((maxVelMsS * 1.8 * hopS) / Math.max(dtLagMs, 1e-6))));
-  const nDks = 2 * rStep + 1;
-  const stepPen = new Float64Array(nDks);
-  for (let i = 0; i < nDks; i++) {
-    const dk = i - rStep;
-    const vel = (dk * dtLagMs) / Math.max(hopS, 1e-6);
-    stepPen[i] = lamVel * (vel / vRefMsS) * (vel / vRefMsS);
-  }
 
   const frameScale = new Float64Array(nFrames);
   for (let f = 0; f < nFrames; f++) {
@@ -828,80 +1041,166 @@ function viterbiDelayTrack(
     frameScale[f] = mx + 1e-12;
   }
 
-  let bestPol = 1;
-  let bestTotal = -1e18;
-  const bestPath = new Int32Array(nFrames);
-  const dpPrev = new Float64Array(nLags);
-  const dpCur = new Float64Array(nLags);
-  const backptr = new Int16Array(nFrames * nLags);
+  // Stage 1: Exact 4x max-pooled coarse Viterbi (both polarities)
+  const pool = nLags >= 64 ? 4 : 2;
+  const nC = Math.floor((nLags + pool - 1) / pool);
+  const scPosC = new Float64Array(nFrames * nC);
+  const scNegC = new Float64Array(nFrames * nC);
+  for (let f = 0; f < nFrames; f++) {
+    const row = f * nLags;
+    const cRow = f * nC;
+    const sc = w[f] / frameScale[f];
+    for (let j = 0; j < nC; j++) {
+      const k0 = j * pool;
+      const k1 = Math.min(nLags, k0 + pool);
+      let mp = -1e18;
+      let mn = -1e18;
+      for (let k = k0; k < k1; k++) {
+        const v = C[row + k];
+        if (v > mp) mp = v;
+        if (-v > mn) mn = -v;
+      }
+      scPosC[cRow + j] = mp * sc;
+      scNegC[cRow + j] = mn * sc;
+    }
+  }
 
-  for (const pol of [1, -1]) {
-    const scale0 = (pol * w[0]) / frameScale[0];
-    for (let k = 0; k < nLags; k++) dpPrev[k] = C[k] * scale0;
+  const dtCMs = dtLagMs * pool;
+  const rC = Math.max(2, Math.min(nC >> 2, Math.ceil((maxVelMsS * 1.8 * hopS) / Math.max(dtCMs, 1e-6))));
+  const nShC = 2 * rC + 1;
+  const penC = new Float64Array(nShC);
+  for (let m = 0; m < nShC; m++) {
+    const dk = m - rC;
+    const vel = (dk * dtCMs) / Math.max(hopS, 1e-6);
+    penC[m] = lamVel * (vel / vRefMsS) * (vel / vRefMsS);
+  }
 
+  const runCoarse = (scArr: Float64Array): { endK: number; total: number; bp: Int16Array } => {
+    const dpPrev = new Float64Array(nC);
+    const dpCur = new Float64Array(nC);
+    const bp = new Int16Array(nFrames * nC);
+    for (let k = 0; k < nC; k++) dpPrev[k] = scArr[k];
     for (let t = 1; t < nFrames; t++) {
-      const row = t * nLags;
-      const sc = (pol * w[t]) / frameScale[t];
-      const midEnd = nLags - rStep;
-      for (let k = 0; k < rStep; k++) {
+      const row = t * nC;
+      for (let k = 0; k < nC; k++) {
+        const dkLo = Math.max(-rC, k - (nC - 1));
+        const dkHi = Math.min(rC, k);
         let bestV = -1e18;
         let bestDk = 0;
-        for (let dk = -rStep; dk <= k; dk++) {
-          const cand = dpPrev[k - dk] - stepPen[dk + rStep];
+        for (let dk = dkLo; dk <= dkHi; dk++) {
+          const cand = dpPrev[k - dk] - penC[dk + rC];
           if (cand > bestV) {
             bestV = cand;
             bestDk = dk;
           }
         }
-        dpCur[k] = C[row + k] * sc + bestV;
-        backptr[row + k] = bestDk;
-      }
-      for (let k = rStep; k < midEnd; k++) {
-        let bestV = -1e18;
-        let bestDk = 0;
-        for (let dk = -rStep; dk <= rStep; dk++) {
-          const cand = dpPrev[k - dk] - stepPen[dk + rStep];
-          if (cand > bestV) {
-            bestV = cand;
-            bestDk = dk;
-          }
-        }
-        dpCur[k] = C[row + k] * sc + bestV;
-        backptr[row + k] = bestDk;
-      }
-      for (let k = midEnd; k < nLags; k++) {
-        const dkLo = k - (nLags - 1);
-        let bestV = -1e18;
-        let bestDk = 0;
-        for (let dk = dkLo; dk <= rStep; dk++) {
-          const cand = dpPrev[k - dk] - stepPen[dk + rStep];
-          if (cand > bestV) {
-            bestV = cand;
-            bestDk = dk;
-          }
-        }
-        dpCur[k] = C[row + k] * sc + bestV;
-        backptr[row + k] = bestDk;
+        dpCur[k] = scArr[row + k] + bestV;
+        bp[row + k] = bestDk;
       }
       dpPrev.set(dpCur);
     }
-
     let endK = 0;
-    let endV = dpPrev[0];
-    for (let k = 1; k < nLags; k++) {
-      if (dpPrev[k] > endV) {
-        endV = dpPrev[k];
+    let total = dpPrev[0];
+    for (let k = 1; k < nC; k++) {
+      if (dpPrev[k] > total) {
+        total = dpPrev[k];
         endK = k;
       }
     }
-    if (endV > bestTotal) {
-      bestTotal = endV;
-      bestPol = pol;
-      let kCur = endK;
+    return { endK, total, bp };
+  };
+
+  const resPos = runCoarse(scPosC);
+  const resNeg = runCoarse(scNegC);
+
+  const refineList: Array<{ pol: number; endK: number; bp: Int16Array }> =
+    resPos.total >= resNeg.total
+      ? [{ pol: 1, endK: resPos.endK, bp: resPos.bp }]
+      : [{ pol: -1, endK: resNeg.endK, bp: resNeg.bp }];
+  if (Math.abs(resPos.total - resNeg.total) <= 0.12 * Math.max(Math.abs(resPos.total), Math.abs(resNeg.total), 1e-6)) {
+    refineList.length = 0;
+    refineList.push({ pol: 1, endK: resPos.endK, bp: resPos.bp }, { pol: -1, endK: resNeg.endK, bp: resNeg.bp });
+  }
+
+  // Stage 2: Exact full-resolution up=2 corridor Viterbi (+-6 bins around coarse path * pool + pool//2)
+  const halfW = 6;
+  const kWin = 2 * halfW + 1;
+  const penF = new Float64Array(2 * rStep + 1);
+  for (let m = 0; m < 2 * rStep + 1; m++) {
+    const dk = m - rStep;
+    const vel = (dk * dtLagMs) / Math.max(hopS, 1e-6);
+    penF[m] = lamVel * (vel / vRefMsS) * (vel / vRefMsS);
+  }
+
+  let bestPol = 1;
+  let bestTotal = -1e18;
+  const bestPath = new Int32Array(nFrames);
+  const coarsePath = new Int32Array(nFrames);
+  const centers = new Int32Array(nFrames);
+  const dpFPrev = new Float64Array(kWin);
+  const dpFCur = new Float64Array(kWin);
+  const bpF = new Int16Array(nFrames * kWin);
+
+  for (const item of refineList) {
+    let kc = item.endK;
+    for (let t = nFrames - 1; t >= 0; t--) {
+      coarsePath[t] = kc;
+      const sh = item.bp[t * nC + kc];
+      kc = Math.max(0, Math.min(nC - 1, kc - sh));
+    }
+    const halfPool = pool >> 1;
+    for (let t = 0; t < nFrames; t++) {
+      centers[t] = Math.max(0, Math.min(nLags - 1, coarsePath[t] * pool + halfPool));
+    }
+
+    const sc0 = (item.pol * w[0]) / frameScale[0];
+    const c0 = centers[0];
+    for (let q = 0; q < kWin; q++) {
+      const idx = c0 + q - halfW;
+      dpFPrev[q] = idx >= 0 && idx < nLags ? C[idx] * sc0 : -1e18;
+    }
+
+    for (let t = 1; t < nFrames; t++) {
+      const row = t * nLags;
+      const bpRow = t * kWin;
+      const sc = (item.pol * w[t]) / frameScale[t];
+      const ct = centers[t];
+      const cp = centers[t - 1];
+      for (let q = 0; q < kWin; q++) {
+        const curIdx = ct + q - halfW;
+        const obs = curIdx >= 0 && curIdx < nLags ? C[row + curIdx] * sc : -1e18;
+        let bestV = -1e18;
+        let bestP = 0;
+        for (let p = 0; p < kWin; p++) {
+          const prevIdx = cp + p - halfW;
+          const dk = curIdx - prevIdx;
+          const cand = dk >= -rStep && dk <= rStep ? dpFPrev[p] - penF[dk + rStep] : -1e18;
+          if (cand > bestV) {
+            bestV = cand;
+            bestP = p;
+          }
+        }
+        dpFCur[q] = obs + bestV;
+        bpF[bpRow + q] = bestP;
+      }
+      dpFPrev.set(dpFCur);
+    }
+
+    let qCur = 0;
+    let totF = dpFPrev[0];
+    for (let q = 1; q < kWin; q++) {
+      if (dpFPrev[q] > totF) {
+        totF = dpFPrev[q];
+        qCur = q;
+      }
+    }
+    if (totF > bestTotal) {
+      bestTotal = totF;
+      bestPol = item.pol;
       for (let t = nFrames - 1; t >= 0; t--) {
-        bestPath[t] = kCur;
-        const sh = backptr[t * nLags + kCur];
-        kCur = Math.max(0, Math.min(nLags - 1, kCur - sh));
+        const idx = centers[t] + qCur - halfW;
+        bestPath[t] = Math.max(0, Math.min(nLags - 1, idx));
+        qCur = bpF[t * kWin + qCur];
       }
     }
   }
@@ -927,32 +1226,143 @@ function viterbiDelayTrack(
   return { tauObs, polarity: bestPol, wObs };
 }
 
-function smoothComplexLogFreq(zRe: Float64Array, zIm: Float64Array, freqs: Float64Array, relBw = 0.14, minHz = 40.0) {
-  const nBins = freqs.length;
-  const df = nBins > 1 ? freqs[1] - freqs[0] : 1.0;
-  const outRe = new Float64Array(nBins);
-  const outIm = new Float64Array(nBins);
-  for (let k = 0; k < nBins; k++) {
-    const sigHz = Math.max(minHz, relBw * freqs[k]);
-    const sigB = Math.max(1.0, sigHz / df);
+function getLogKnotPlan(kLim: number, df: number, relBw = 0.14, minHz = 45.0): LogKnotPlan {
+  const key = `${kLim}_${df.toFixed(8)}_${relBw}_${minHz}`;
+  let plan = LOG_KNOT_CACHE.get(key);
+  if (plan) return plan;
+
+  const nK = 36;
+  const fStart = Math.max(30.0, df);
+  const fTop = Math.max(200.0, (kLim - 1) * df);
+  const knotsHz = new Float64Array(nK);
+  const logStart = Math.log(fStart);
+  const logSpan = Math.log(fTop) - logStart;
+  for (let m = 0; m < nK; m++) {
+    knotsHz[m] = m === 0 ? fStart : m === nK - 1 ? fTop : Math.exp(logStart + (m / (nK - 1)) * logSpan);
+  }
+
+  const kLo = new Int32Array(nK);
+  const kLen = new Int32Array(nK);
+  const kWeights: Float64Array[] = new Array(nK);
+  const safeDf = Math.max(df, 1e-12);
+  for (let m = 0; m < nK; m++) {
+    const fk = knotsHz[m];
+    const kb = fk / safeDf;
+    const sigB = Math.max(1.0, Math.max(minHz, relBw * fk) / safeDf);
     const inv2Sig2 = -0.5 / (sigB * sigB);
-    const rad = Math.min(nBins - 1, Math.ceil(2.6 * sigB));
-    const lo = Math.max(0, k - rad);
-    const hi = Math.min(nBins - 1, k + rad);
+    const rad = Math.min(kLim - 1, Math.ceil(2.3 * sigB));
+    const kbInt = pyRound(kb);
+    const lo = Math.max(0, kbInt - rad);
+    const hi = Math.min(kLim, kbInt + rad + 1);
+    const wLen = hi - lo;
+    const gw = new Float64Array(wLen);
     let wSum = 1e-18;
-    let rAcc = 0;
-    let iAcc = 0;
-    for (let j = lo; j <= hi; j++) {
-      const d = j - k;
-      const gw = Math.exp(d * d * inv2Sig2);
-      wSum += gw;
-      rAcc += gw * zRe[j];
-      iAcc += gw * zIm[j];
+    for (let j = lo; j < hi; j++) {
+      const d = j - kb;
+      const g = Math.exp(d * d * inv2Sig2);
+      gw[j - lo] = g;
+      wSum += g;
     }
-    outRe[k] = rAcc / wSum;
-    outIm[k] = iAcc / wSum;
+    const invW = 1.0 / wSum;
+    for (let j = 0; j < wLen; j++) gw[j] *= invW;
+    kLo[m] = lo;
+    kLen[m] = wLen;
+    kWeights[m] = gw;
+  }
+
+  const logKnots = new Float64Array(nK);
+  for (let m = 0; m < nK; m++) logKnots[m] = Math.log2(knotsHz[m]);
+  const jIdx = new Int32Array(kLim);
+  const tW = new Float64Array(kLim);
+  const omT = new Float64Array(kLim);
+  for (let k = 0; k < kLim; k++) {
+    const lf = Math.log2(Math.max(k * df, knotsHz[0]));
+    if (lf <= logKnots[0]) {
+      jIdx[k] = 0;
+      tW[k] = 0;
+      omT[k] = 1;
+    } else if (lf >= logKnots[nK - 1]) {
+      jIdx[k] = nK - 2;
+      tW[k] = 1;
+      omT[k] = 0;
+    } else {
+      let lo = 0;
+      let hi = nK - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (logKnots[mid] < lf) lo = mid + 1;
+        else hi = mid;
+      }
+      const j = Math.max(0, Math.min(nK - 2, lo - 1));
+      const t = Math.max(0, Math.min(1, (lf - logKnots[j]) / Math.max(logKnots[j + 1] - logKnots[j], 1e-12)));
+      jIdx[k] = j;
+      tW[k] = t;
+      omT[k] = 1 - t;
+    }
+  }
+  plan = { nK, kLim, kLo, kLen, kWeights, jIdx, tW, omT };
+  LOG_KNOT_CACHE.set(key, plan);
+  return plan;
+}
+
+function smoothComplexLogFreq(
+  zRe: Float64Array,
+  zIm: Float64Array,
+  freqs: Float64Array,
+  relBw = 0.14,
+  minHz = 40.0,
+  kMax?: number
+) {
+  const nBins = freqs.length;
+  const kLim = kMax === undefined ? nBins : Math.min(nBins, kMax + 1);
+  if (kLim <= 2) return { re: zRe.slice(), im: zIm.slice() };
+  const df = nBins > 1 ? freqs[1] - freqs[0] : 1.0;
+  const plan = getLogKnotPlan(kLim, df, relBw, minHz);
+  const kr = new Float64Array(plan.nK);
+  const ki = new Float64Array(plan.nK);
+  for (let m = 0; m < plan.nK; m++) {
+    const lo = plan.kLo[m];
+    const wLen = plan.kLen[m];
+    const gw = plan.kWeights[m];
+    let ar = 0;
+    let ai = 0;
+    for (let j = 0; j < wLen; j++) {
+      const w = gw[j];
+      ar += zRe[lo + j] * w;
+      ai += zIm[lo + j] * w;
+    }
+    kr[m] = ar;
+    ki[m] = ai;
+  }
+  const outRe = new Float64Array(nBins).fill(1.0);
+  const outIm = new Float64Array(nBins);
+  for (let k = 0; k < kLim; k++) {
+    const j = plan.jIdx[k];
+    const omt = plan.omT[k];
+    const tw = plan.tW[k];
+    outRe[k] = omt * kr[j] + tw * kr[j + 1];
+    outIm[k] = omt * ki[j] + tw * ki[j + 1];
   }
   return { re: outRe, im: outIm };
+}
+
+function allpassFirFromUnitSpectrum(hRe: Float64Array, hIm: Float64Array, nFft: number, nTaps: number): Float64Array {
+  const hFull = irfft(hRe, hIm, nFft);
+  const mid = nFft >> 1;
+  const half = nTaps >> 1;
+  const win = tukeyWindow(nTaps, 0.25);
+  const fir = new Float64Array(nTaps);
+  let e = 1e-18;
+  for (let i = 0; i < nTaps; i++) {
+    const shiftedIdx = mid - half + i;
+    const origIdx = shiftedIdx < mid ? shiftedIdx + mid : shiftedIdx - mid;
+    const v = hFull[origIdx] * win[i];
+    fir[i] = v;
+    e += v * v;
+  }
+  const invNorm = 1 / Math.sqrt(e);
+  for (let i = 0; i < nTaps; i++) fir[i] *= invNorm;
+  return fir;
 }
 
 function tukeyWindow(n: number, alpha = 0.25): Float64Array {
@@ -979,7 +1389,7 @@ export function estimateAllpassPhaseFir(
   strength = 1.0
 ): { fir: Float64Array; freqs: Float64Array; phaseCorrDeg: Float64Array; coherence: Float64Array } {
   const nFft = sr <= 24000 ? 2048 : 4096;
-  const hop = nFft >> 2;
+  const hop = nFft >> 1;
   const X = stftFrames(ref, nFft, hop);
   const Y = stftFrames(tgtTimeAligned, nFft, hop);
   const nFrames = X.nFrames;
@@ -1033,30 +1443,34 @@ export function estimateAllpassPhaseFir(
   }
 
   const bmask = cosineBandMask(freqs, fLo, Math.min(fHi, sr * 0.44));
+  let lastNz = -1;
+  for (let k = 0; k < nBins; k++) if (bmask[k] > 1e-6) lastNz = k;
+  const kMax = Math.min(nBins - 1, lastNz >= 0 ? lastNz + 2 : nBins - 1);
   const str = Math.max(0, Math.min(1, strength));
   const coh = new Float64Array(nBins);
   const zRe = new Float64Array(nBins);
   const zIm = new Float64Array(nBins);
 
   for (let k = 0; k < nBins; k++) {
-    const mag = Math.hypot(sxyRe[k], sxyIm[k]);
+    const mag = Math.sqrt(sxyRe[k] * sxyRe[k] + sxyIm[k] * sxyIm[k]);
     const c = Math.max(0, Math.min(1, (mag * mag) / (sxx[k] * syy[k] + 1e-18)));
     coh[k] = c;
     const wc = Math.pow(Math.max(0, Math.min(1, (c - 0.12) / 0.35)), 1.2) * bmask[k] * str;
     const uRe = sxyRe[k] / (mag + 1e-18);
-    const uIm = -sxyIm[k] / (mag + 1e-18); // conj(Sxy) / |Sxy|
+    const uIm = -sxyIm[k] / (mag + 1e-18);
     zRe[k] = wc * uRe + (1 - wc);
     zIm[k] = wc * uIm;
   }
 
-  const sm = smoothComplexLogFreq(zRe, zIm, freqs, 0.14, 40.0);
+  const sm = smoothComplexLogFreq(zRe, zIm, freqs, 0.14, 40.0, kMax);
   const hRe = new Float64Array(nBins);
   const hIm = new Float64Array(nBins);
   const phaseCorrDeg = new Float64Array(nBins);
   for (let k = 0; k < nBins; k++) {
-    const m = Math.max(Math.hypot(sm.re[k], sm.im[k]), 1e-12);
-    hRe[k] = sm.re[k] / m;
-    hIm[k] = sm.im[k] / m;
+    const sr_ = sm.re[k], si_ = sm.im[k];
+    const m = Math.max(Math.sqrt(sr_ * sr_ + si_ * si_), 1e-12);
+    hRe[k] = sr_ / m;
+    hIm[k] = si_ / m;
   }
   hRe[0] = 1;
   hIm[0] = 0;
@@ -1064,23 +1478,8 @@ export function estimateAllpassPhaseFir(
   hIm[nBins - 1] = 0;
   for (let k = 0; k < nBins; k++) phaseCorrDeg[k] = (Math.atan2(hIm[k], hRe[k]) * 180) / Math.PI;
 
-  const hFull = irfft(hRe, hIm, nFft);
-  // fftshift for even nFft: swap halves
-  const mid = nFft >> 1;
   const nTaps = sr <= 24000 ? 1025 : 2049;
-  const half = nTaps >> 1;
-  const win = tukeyWindow(nTaps, 0.25);
-  const fir = new Float64Array(nTaps);
-  let e = 1e-18;
-  for (let i = 0; i < nTaps; i++) {
-    const shiftedIdx = mid - half + i;
-    const origIdx = shiftedIdx < mid ? shiftedIdx + mid : shiftedIdx - mid;
-    const v = hFull[origIdx] * win[i];
-    fir[i] = v;
-    e += v * v;
-  }
-  const invNorm = 1 / Math.sqrt(e);
-  for (let i = 0; i < nTaps; i++) fir[i] *= invNorm;
+  const fir = allpassFirFromUnitSpectrum(hRe, hIm, nFft, nTaps);
   return { fir, freqs, phaseCorrDeg, coherence: coh };
 }
 
@@ -1124,50 +1523,14 @@ function logFreqSmoothMatrixBanded(
   if (kLim <= 2) return { re: outR, im: outI };
 
   const df = nBins > 1 ? freqs[1] - freqs[0] : 1.0;
-  const fStart = Math.max(30.0, df);
-  const fTop = Math.max(200.0, freqs[kLim - 1]);
-  const nK = 36;
-  const knotsHz = new Float64Array(nK);
-  const logStart = Math.log(fStart);
-  const logSpan = Math.log(fTop) - logStart;
-  for (let m = 0; m < nK; m++) {
-    knotsHz[m] = m === 0 ? fStart : m === nK - 1 ? fTop : Math.exp(logStart + (m / (nK - 1)) * logSpan);
-  }
+  const plan = getLogKnotPlan(kLim, df, relBw, minHz);
+  const { nK, kLo, kLen, kWeights, jIdx, tW, omT } = plan;
+  const kr = new Float64Array(nK);
+  const ki = new Float64Array(nK);
 
-  const kr = new Float64Array(nFrames * nK);
-  const ki = new Float64Array(nFrames * nK);
-  const kLo = new Int32Array(nK);
-  const kLen = new Int32Array(nK);
-  const kWeights: Float64Array[] = new Array(nK);
-  for (let m = 0; m < nK; m++) {
-    const fk = knotsHz[m];
-    const kb = fk / df;
-    const sigB = Math.max(1.0, Math.max(minHz, relBw * fk) / df);
-    const inv2Sig2 = -0.5 / (sigB * sigB);
-    const rad = Math.min(kLim - 1, Math.ceil(2.3 * sigB));
-    const kbInt = pyRound(kb);
-    const lo = Math.max(0, kbInt - rad);
-    const hi = Math.min(kLim, kbInt + rad + 1);
-    const wLen = hi - lo;
-    const gw = new Float64Array(wLen);
-    let wSum = 1e-18;
-    for (let j = lo; j < hi; j++) {
-      const d = j - kb;
-      const g = Math.exp(d * d * inv2Sig2);
-      gw[j - lo] = g;
-      wSum += g;
-    }
-    const invW = 1.0 / wSum;
-    for (let j = 0; j < wLen; j++) gw[j] *= invW;
-    kLo[m] = lo;
-    kLen[m] = wLen;
-    kWeights[m] = gw;
-  }
-
-  // Stream frame-by-frame in L1 cache (1 pass over zRe/zIm instead of 36 passes!)
+  // Stream frame-by-frame inside L1 cache (zero (nFrames * nK) intermediate buffer!)
   for (let f = 0; f < nFrames; f++) {
     const zRow = f * nBins;
-    const kRow = f * nK;
     for (let m = 0; m < nK; m++) {
       const row = zRow + kLo[m];
       const wLen = kLen[m];
@@ -1179,56 +1542,15 @@ function logFreqSmoothMatrixBanded(
         ar += zRe[row + j] * w;
         ai += zIm[row + j] * w;
       }
-      kr[kRow + m] = ar;
-      ki[kRow + m] = ai;
+      kr[m] = ar;
+      ki[m] = ai;
     }
-  }
-
-  const logKnots = new Float64Array(nK);
-  for (let m = 0; m < nK; m++) logKnots[m] = Math.log2(knotsHz[m]);
-
-  const interpIdx = new Int32Array(kLim);
-  const interpT = new Float64Array(kLim);
-  const interpMode = new Uint8Array(kLim); // 0=lo, 1=hi, 2=lerp
-  for (let k = 0; k < kLim; k++) {
-    const lf = Math.log2(Math.max(freqs[k], knotsHz[0]));
-    if (lf <= logKnots[0]) {
-      interpMode[k] = 0;
-    } else if (lf >= logKnots[nK - 1]) {
-      interpMode[k] = 1;
-    } else {
-      let lo = 0;
-      let hi = nK - 1;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (logKnots[mid] < lf) lo = mid + 1;
-        else hi = mid;
-      }
-      const j = Math.max(0, Math.min(nK - 2, lo - 1));
-      interpMode[k] = 2;
-      interpIdx[k] = j;
-      interpT[k] = (lf - logKnots[j]) / Math.max(logKnots[j + 1] - logKnots[j], 1e-12);
-    }
-  }
-
-  for (let f = 0; f < nFrames; f++) {
-    const kRow = f * nK;
-    const oRow = f * nBins;
     for (let k = 0; k < kLim; k++) {
-      const mode = interpMode[k];
-      if (mode === 0) {
-        outR[oRow + k] = kr[kRow];
-        outI[oRow + k] = ki[kRow];
-      } else if (mode === 1) {
-        outR[oRow + k] = kr[kRow + nK - 1];
-        outI[oRow + k] = ki[kRow + nK - 1];
-      } else {
-        const j = interpIdx[k];
-        const t = interpT[k];
-        const omt = 1.0 - t;
-        outR[oRow + k] = omt * kr[kRow + j] + t * kr[kRow + j + 1];
-        outI[oRow + k] = omt * ki[kRow + j] + t * ki[kRow + j + 1];
-      }
+      const j = jIdx[k];
+      const omt = omT[k];
+      const tw = tW[k];
+      outR[zRow + k] = omt * kr[j] + tw * kr[j + 1];
+      outI[zRow + k] = omt * ki[j] + tw * ki[j + 1];
     }
   }
   return { re: outR, im: outI };
@@ -1254,27 +1576,25 @@ export function applyDynamicAllpassPhase(
   const r = sanitizeAudio(refIn).subarray(0, n);
   const y = sanitizeAudio(tgtTimeAlignedIn).subarray(0, n);
 
-  const glob = estimateAllpassPhaseFir(r, y, sr, fLo, fHi, strength);
+  const nFftFir = sr <= 24000 ? 2048 : 4096;
+  const nTaps = sr <= 24000 ? 1025 : 2049;
+  const freqsGlob = rfftFreqs(nFftFir, sr);
   if (strength <= 1e-4 || n < Math.floor(0.15 * sr)) {
+    const idFir = new Float64Array(nTaps);
+    idFir[nTaps >> 1] = 1.0;
     return {
       aligned: y.slice(),
-      fir: glob.fir,
-      freqs: glob.freqs,
-      phaseCorrDeg: glob.phaseCorrDeg,
-      coherence: glob.coherence,
+      fir: idFir,
+      freqs: freqsGlob,
+      phaseCorrDeg: new Float64Array(freqsGlob.length),
+      coherence: new Float64Array(freqsGlob.length),
       driftDeg: 0.0,
     };
   }
 
   const nFft = sr <= 24000 ? 1024 : 2048;
-  const hop = nFft >> 2;
-  const hann = getHann(nFft);
-  const win = new Float64Array(nFft);
-  const w2 = new Float64Array(nFft);
-  for (let i = 0; i < nFft; i++) {
-    win[i] = Math.sqrt(hann[i]);
-    w2[i] = hann[i];
-  }
+  const hop = nFft >> 1;
+  const win = getSqrtHann(nFft);
   const freqs = rfftFreqs(nFft, sr);
   const nBins = freqs.length;
 
@@ -1286,7 +1606,6 @@ export function applyDynamicAllpassPhase(
 
   const nFrames = 1 + Math.floor((padLen - nFft) / hop);
   const m = nFft >> 1;
-  const frameBuf = new Float64Array(nFft);
   const zRe = new Float64Array(m);
   const zIm = new Float64Array(m);
   const reRow = new Float64Array(nBins);
@@ -1308,8 +1627,7 @@ export function applyDynamicAllpassPhase(
 
   for (let f = 0; f < nFrames; f++) {
     const start = f * hop;
-    for (let i = 0; i < nFft; i++) frameBuf[i] = rp[start + i] * win[i];
-    rfftInto(frameBuf, nFft, nFft, zRe, zIm, reRow, imRow);
+    rfftWindowedInto(rp, start, win, nFft, zRe, zIm, reRow, imRow, 0);
     let px = 1e-18;
     for (let k = 0; k < nBins; k++) px += reRow[k] * reRow[k] + imRow[k] * imRow[k];
     exDb[f] = 10 * Math.log10(px);
@@ -1319,15 +1637,12 @@ export function applyDynamicAllpassPhase(
       XbIm[xbRow + k] = imRow[k];
     }
 
-    for (let i = 0; i < nFft; i++) frameBuf[i] = yp[start + i] * win[i];
-    rfftInto(frameBuf, nFft, nFft, zRe, zIm, reRow, imRow);
-    let py = 1e-18;
     const yRow = f * nBins;
+    rfftWindowedInto(yp, start, win, nFft, zRe, zIm, YRe, YIm, yRow);
+    let py = 1e-18;
     for (let k = 0; k < nBins; k++) {
-      const yr = reRow[k];
-      const yi = imRow[k];
-      YRe[yRow + k] = yr;
-      YIm[yRow + k] = yi;
+      const yr = YRe[yRow + k];
+      const yi = YIm[yRow + k];
       py += yr * yr + yi * yi;
     }
     eyDb[f] = 10 * Math.log10(py);
@@ -1386,13 +1701,15 @@ export function applyDynamicAllpassPhase(
   const strCl = Math.max(0, Math.min(1, strength));
   const zgRe = new Float64Array(kLim);
   const zgIm = new Float64Array(kLim);
+  const cohG = new Float64Array(nBins);
   for (let k = 0; k < kLim; k++) {
     const srRe = SxyGRe[k] * invWSum;
     const srIm = SxyGIm[k] * invWSum;
     const sxx = SxxG[k] * invWSum;
     const syy = SyyG[k] * invWSum;
-    const mag = Math.hypot(srRe, srIm);
+    const mag = Math.sqrt(srRe * srRe + srIm * srIm);
     const coh = Math.max(0, Math.min(1, (mag * mag) / (sxx * syy + 1e-18)));
+    cohG[k] = coh;
     const wg = Math.pow(Math.max(0, Math.min(1, (coh - 0.12) / 0.35)), 1.2) * bmask[k] * strCl;
     const invM = 1.0 / (mag + 1e-18);
     zgRe[k] = wg * (srRe * invM) + (1.0 - wg);
@@ -1402,12 +1719,45 @@ export function applyDynamicAllpassPhase(
   const hGlobRe = new Float64Array(kLim);
   const hGlobIm = new Float64Array(kLim);
   for (let k = 0; k < kLim; k++) {
-    const mg = Math.max(Math.hypot(smG.re[k], smG.im[k]), 1e-12);
-    hGlobRe[k] = smG.re[k] / mg;
-    hGlobIm[k] = smG.im[k] / mg;
+    const sr_ = smG.re[k], si_ = smG.im[k];
+    const mg = Math.max(Math.sqrt(sr_ * sr_ + si_ * si_), 1e-12);
+    hGlobRe[k] = sr_ / mg;
+    hGlobIm[k] = si_ / mg;
   }
   hGlobRe[0] = 1.0;
   hGlobIm[0] = 0.0;
+
+  // Derive global allpass FIR & diagnostics directly from hGlob (zero redundant 4096-pt STFT!)
+  const nBinsGlob = freqsGlob.length;
+  const hFullCRe = new Float64Array(nBins).fill(1.0);
+  const hFullCIm = new Float64Array(nBins);
+  hFullCRe.set(hGlobRe, 0);
+  hFullCIm.set(hGlobIm, 0);
+  hFullCRe[nBins - 1] = 1.0;
+  hFullCIm[nBins - 1] = 0.0;
+
+  const hUpRe = new Float64Array(nBinsGlob);
+  const hUpIm = new Float64Array(nBinsGlob);
+  const cohGlob = new Float64Array(nBinsGlob);
+  const phaseGlobDeg = new Float64Array(nBinsGlob);
+  for (let k = 0; k < nBinsGlob; k++) {
+    const pos = k * 0.5;
+    const k0 = Math.min(nBins - 1, Math.floor(pos));
+    const k1 = Math.min(nBins - 1, k0 + 1);
+    const fr = pos - k0;
+    const hr = hFullCRe[k0] * (1 - fr) + hFullCRe[k1] * fr;
+    const hi = hFullCIm[k0] * (1 - fr) + hFullCIm[k1] * fr;
+    const mg = Math.max(Math.sqrt(hr * hr + hi * hi), 1e-12);
+    hUpRe[k] = hr / mg;
+    hUpIm[k] = hi / mg;
+    cohGlob[k] = cohG[k0] * (1 - fr) + cohG[k1] * fr;
+  }
+  hUpRe[0] = 1.0;
+  hUpIm[0] = 0.0;
+  hUpRe[nBinsGlob - 1] = 1.0;
+  hUpIm[nBinsGlob - 1] = 0.0;
+  for (let k = 0; k < nBinsGlob; k++) phaseGlobDeg[k] = (Math.atan2(hUpIm[k], hUpRe[k]) * 180) / Math.PI;
+  const hGlobFir = allpassFirFromUnitSpectrum(hUpRe, hUpIm, nFftFir, nTaps);
 
   const hopS = hop / sr;
   const tauF = Math.max(1.5, (0.72 * sigmaS) / Math.max(hopS, 1e-6));
@@ -1452,7 +1802,6 @@ export function applyDynamicAllpassPhase(
   let driftSqSum = 0;
   let driftCnt = 0;
   const outPad = new Float64Array(padLen);
-  const wAcc = new Float64Array(padLen);
   const frameOut = new Float64Array(nFft);
 
   for (let f = 0; f < nFrames; f++) {
@@ -1496,39 +1845,42 @@ export function applyDynamicAllpassPhase(
     const start = f * hop;
     for (let i = 0; i < nFft; i++) {
       outPad[start + i] += frameOut[i] * win[i];
-      wAcc[start + i] += w2[i];
     }
   }
 
-  const aligned = new Float64Array(n);
-  for (let i = 0; i < n; i++) aligned[i] = outPad[nFft + i] / Math.max(wAcc[nFft + i], 1e-12);
+  // Exact 50% sqrt-Hann COLA: w^2[n] + w^2[n + N/2] == 1.0 identically inside [nFft .. nFft+n)
+  const aligned = outPad.slice(nFft, nFft + n);
   const driftDeg = driftCnt > 0 ? Math.sqrt(driftSqSum / driftCnt) : 0.0;
   return {
     aligned,
-    fir: glob.fir,
-    freqs: glob.freqs,
-    phaseCorrDeg: glob.phaseCorrDeg,
-    coherence: glob.coherence,
+    fir: hGlobFir,
+    freqs: freqsGlob,
+    phaseCorrDeg: phaseGlobDeg,
+    coherence: cohGlob,
     driftDeg,
   };
 }
 
 interface PrecomputedRefStft {
-  rn: Float64Array;
+  invR: number;
+  rrN: number;
   X: { re: Float64Array; im: Float64Array; nFrames: number; nBins: number };
   exDb: Float64Array;
   thX: number;
 }
 
 function precomputeRefStft(ref: Float64Array, n: number, sr: number): PrecomputedRefStft {
-  let er = 1e-18;
+  let er = 0;
   for (let i = 0; i < n; i++) er += ref[i] * ref[i];
-  const rRms = Math.sqrt(er / Math.max(n, 1));
-  const rn = new Float64Array(n);
-  for (let i = 0; i < n; i++) rn[i] = ref[i] / rRms;
+  const invR = 1.0 / Math.sqrt(er / Math.max(n, 1) + 1e-18);
+  const rrN = er * (invR * invR);
   const nFft = sr <= 24000 ? 1024 : 2048;
-  const hop = nFft >> 2;
-  const X = stftFrames(rn, nFft, hop);
+  const hop = nFft >> 1;
+  const X = stftFrames(ref.subarray(0, n), nFft, hop);
+  for (let i = 0; i < X.re.length; i++) {
+    X.re[i] *= invR;
+    X.im[i] *= invR;
+  }
   const exDb = new Float64Array(X.nFrames);
   for (let f = 0; f < X.nFrames; f++) {
     const row = f * X.nBins;
@@ -1539,7 +1891,7 @@ function precomputeRefStft(ref: Float64Array, n: number, sr: number): Precompute
     }
     exDb[f] = 10 * Math.log10(px);
   }
-  return { rn, X, exDb, thX: percentile(exDb, 95) - 22.0 };
+  return { invR, rrN, X, exDb, thX: percentile(exDb, 95) - 22.0 };
 }
 
 export function computeCoherenceMetrics(
@@ -1552,26 +1904,29 @@ export function computeCoherenceMetrics(
 ): CoherenceMetrics {
   const n = Math.min(ref.length, tgt.length);
   const refData = cachedRef ?? precomputeRefStft(ref, n, sr);
-  const { rn, X, exDb, thX } = refData;
-  let et = 1e-18;
-  for (let i = 0; i < n; i++) et += tgt[i] * tgt[i];
-  const tRms = Math.sqrt(et / Math.max(n, 1));
-  const tn = new Float64Array(n);
-  let eSum = 0;
-  let eIncoh = 0;
+  const { invR, rrN, X, exDb, thX } = refData;
+  let et = 0;
+  let rt = 0;
   for (let i = 0; i < n; i++) {
-    const a = rn[i];
-    const b = tgt[i] / tRms;
-    tn[i] = b;
-    const s = a + b;
-    eSum += s * s;
-    eIncoh += a * a + b * b;
+    const b = tgt[i];
+    et += b * b;
+    rt += ref[i] * b;
   }
-  const sumGainDb = 10 * Math.log10((eSum / Math.max(n, 1) + 1e-18) / (eIncoh / Math.max(n, 1) + 1e-18));
+  const invT = 1.0 / Math.sqrt(et / Math.max(n, 1) + 1e-18);
+  const ttN = et * (invT * invT);
+  const rtN = rt * (invR * invT);
+  const invN = 1.0 / Math.max(n, 1);
+  const eSum = (rrN + ttN + 2.0 * rtN) * invN;
+  const eIncoh = (rrN + ttN) * invN;
+  const sumGainDb = 10 * Math.log10((eSum + 1e-18) / (eIncoh + 1e-18));
 
   const nFft = sr <= 24000 ? 1024 : 2048;
-  const hop = nFft >> 2;
-  const Y = stftFrames(tn, nFft, hop);
+  const hop = nFft >> 1;
+  const Y = stftFrames(tgt.subarray(0, n), nFft, hop);
+  for (let i = 0; i < Y.re.length; i++) {
+    Y.re[i] *= invT;
+    Y.im[i] *= invT;
+  }
   const nFrames = X.nFrames;
   const nBins = X.nBins;
   const freqs = rfftFreqs(nFft, sr);
@@ -1772,8 +2127,8 @@ export function staticGccPhatBaseline(
   const tgt = tgtFull.subarray(0, n);
 
   const srWork = sr > 20000 && fHi <= 6000 ? 16000 : sr;
-  const refW = srWork !== sr ? resampleLinearSinc(ref, sr, srWork) : ref;
-  let tgtW = srWork !== sr ? resampleLinearSinc(tgt, sr, srWork) : tgt;
+  const refW = downsampleTo(ref, sr, srWork);
+  let tgtW = downsampleTo(tgt, sr, srWork);
 
   let coarseShiftS = 0;
   let fineMaxD = maxDelayMs;
@@ -1784,7 +2139,7 @@ export function staticGccPhatBaseline(
         tgtW = shiftIntegerSamples(tgtW, c.lagSamples);
         coarseShiftS = c.lagSamples / srWork;
       }
-      fineMaxD = Math.min(maxDelayMs, 25.0);
+      fineMaxD = Math.min(maxDelayMs, 20.0);
     }
   }
 
@@ -1854,11 +2209,11 @@ export function alignPair(
     fLo = 200.0;
     fHi = Math.min(10000.0, sr * 0.44);
     winMs = 85.0;
-    hopMs = 21.0;
+    hopMs = 42.0;
     maxVel = 1.5;
     vRef = 2.0;
     lamVel = 0.25;
-    lam2 = 45.0;
+    lam2 = 12.0;
     phaseFhi = Math.min(14000.0, sr * 0.44);
     srWork = sr;
   } else if (mode === "static") {
@@ -1909,38 +2264,22 @@ export function alignPair(
     for (let i = 0; i < confidence.length; i++) if (confidence[i] > cMax) cMax = confidence[i];
     if (cMax <= 0) locked = false;
   } else {
-    const refW = srWork !== sr ? resampleLinearSinc(ref, sr, srWork) : ref;
-    const tgtWOrig = srWork !== sr ? resampleLinearSinc(tgt, sr, srWork) : tgt;
+    const refW = downsampleTo(ref, sr, srWork);
+    const tgtWOrig = downsampleTo(tgt, sr, srWork);
     let tgtW = tgtWOrig;
     let coarseShiftS = 0;
     let fineMaxD = maxD;
     if (mode !== "azimuth" && maxD > 15.0) {
       const c = estimateCoarseLagSamples(refW, tgtWOrig, srWork, maxD, fLo, fHi, opts.externalWeights);
       if (c.psr >= 5.5) {
-        if ((Math.abs(c.lagSamples) * 1000) / srWork > 10.0) {
+        if ((Math.abs(c.lagSamples) * 1000) / srWork > 3.0) {
           tgtW = shiftIntegerSamples(tgtWOrig, c.lagSamples);
           coarseShiftS = c.lagSamples / srWork;
         }
-        fineMaxD = Math.min(maxD, 25.0);
+        fineMaxD = Math.min(maxD, 15.0);
       }
     }
-    const vol = computeGccCostVolume(refW, tgtW, srWork, fineMaxD, fLo, fHi, winMs, hopMs, 2);
-    if (opts.externalWeights) {
-      const ew = opts.externalWeights;
-      if (ew.length === vol.w.length) {
-        for (let f = 0; f < vol.w.length; f++) vol.w[f] *= Math.max(0, Math.min(1, ew[f]));
-      } else if (ew.length > 1) {
-        const t0w = vol.timesS[0];
-        const spanW = Math.max(vol.timesS[vol.timesS.length - 1] - t0w, 1e-18);
-        for (let f = 0; f < vol.w.length; f++) {
-          const pos = ((vol.timesS[f] - t0w) / spanW) * (ew.length - 1);
-          const i0 = Math.max(0, Math.min(ew.length - 2, Math.floor(pos)));
-          const fr = Math.max(0, Math.min(1, pos - i0));
-          const val = ew[i0] * (1 - fr) + ew[i0 + 1] * fr;
-          vol.w[f] *= Math.max(0, Math.min(1, val));
-        }
-      }
-    }
+    const vol = computeGccCostVolume(refW, tgtW, srWork, fineMaxD, fLo, fHi, winMs, hopMs, 2, opts.externalWeights);
     delayTimesS = vol.timesS;
     hopS = vol.hopS;
 
@@ -2024,29 +2363,12 @@ export function alignPair(
     if (polarity < 0) for (let i = 0; i < n; i++) tgtTime[i] = -tgtTime[i];
 
     if (!opts.externalWeights) {
-      let lockTgt: Float64Array;
-      if (srWork === sr) {
-        lockTgt = tgtTime;
+      if (srWork === 16000 && sr > 20000) {
+        const lockTgt = downsampleTo(tgtTime, sr, srWork);
+        locked = checkCoherentLock(refW, lockTgt, srWork, fLo, fHi);
       } else {
-        const nW = refW.length;
-        const tauW = new Float64Array(nW);
-        let fiW = 0;
-        for (let i = 0; i < nW; i++) {
-          const ti = i / srWork;
-          let tauS: number;
-          if (ti <= tFirst) tauS = tauSmoothS[0];
-          else if (ti >= tLast) tauS = tauSmoothS[nT - 1];
-          else {
-            while (fiW + 1 < nT && delayTimesS[fiW + 1] < ti) fiW++;
-            const frac = (ti - delayTimesS[fiW]) / Math.max(delayTimesS[fiW + 1] - delayTimesS[fiW], 1e-18);
-            tauS = tauSmoothS[fiW] * (1 - frac) + tauSmoothS[fiW + 1] * frac;
-          }
-          tauW[i] = tauS * srWork;
-        }
-        lockTgt = resampleVariableDelay(tgtWOrig, tauW);
-        if (polarity < 0) for (let i = 0; i < nW; i++) lockTgt[i] = -lockTgt[i];
+        locked = checkCoherentLock(ref, tgtTime, sr, fLo, fHi);
       }
-      locked = checkCoherentLock(refW, lockTgt, srWork, fLo, fHi);
       if (!locked) {
         polarity = 1;
         delayMs.fill(0);
@@ -2175,7 +2497,7 @@ export function computeCrosstalkDominanceMasks(
   let nMin = Infinity;
   for (let i = 0; i < nLavs; i++) {
     const s = sanitizeAudio(lavsIn[i]);
-    const w = srWork !== sr ? resampleLinearSinc(s, sr, srWork) : s;
+    const w = downsampleTo(s, sr, srWork);
     lavsW.push(w);
     if (w.length < nMin) nMin = w.length;
   }
@@ -2186,7 +2508,8 @@ export function computeCrosstalkDominanceMasks(
   const bandBins: number[] = [];
   for (let k = 0; k < freqs.length; k++) if (freqs[k] >= fLo && freqs[k] <= fHiCl) bandBins.push(k);
 
-  const relList: Float64Array[] = [];
+  const eList: Float64Array[] = [];
+  const floors = new Float64Array(nLavs);
   let nFrames = 0;
   for (let i = 0; i < nLavs; i++) {
     const X = stftFrames(lavsW[i].subarray(0, nMin), nFft, hop);
@@ -2201,13 +2524,34 @@ export function computeCrosstalkDominanceMasks(
       for (let bi = 0; bi < bandBins.length; bi++) s += P[row + bandBins[bi]];
       eDb[f] = 10 * Math.log10(s);
     }
-    const p95 = percentile(eDb, 95);
-    for (let f = 0; f < nFrames; f++) eDb[f] -= p95;
-    relList.push(eDb);
+    eList.push(eDb);
+    floors[i] = percentile(eDb, 10);
   }
 
   const timesS = new Float64Array(nFrames);
   for (let f = 0; f < nFrames; f++) timesS[f] = (f * hop + 0.5 * nFft) / srWork;
+
+  // Antisymmetric pairwise preamp gain offset calibration via bimodal bleed symmetry
+  const dgMat = new Float64Array(nLavs * nLavs);
+  for (let i = 0; i < nLavs; i++) {
+    for (let j = i + 1; j < nLavs; j++) {
+      const ei = eList[i];
+      const ej = eList[j];
+      const actDiffs: number[] = [];
+      const allDiffs = new Float64Array(nFrames);
+      for (let f = 0; f < nFrames; f++) {
+        const d = ei[f] - ej[f];
+        allDiffs[f] = d;
+        if (ei[f] >= floors[i] + 8.0 || ej[f] >= floors[j] + 8.0) actDiffs.push(d);
+      }
+      const src = actDiffs.length >= 8 ? actDiffs : allDiffs;
+      const pLo = percentile(src, 1);
+      const pHi = percentile(src, 99);
+      const dg = pHi - pLo >= 6.0 ? Math.max(-18.0, Math.min(18.0, 0.5 * (pLo + pHi))) : 0.0;
+      dgMat[i * nLavs + j] = dg;
+      dgMat[j * nLavs + i] = -dg;
+    }
+  }
 
   const masks: Float64Array[] = [];
   for (let i = 0; i < nLavs; i++) {
@@ -2215,12 +2559,17 @@ export function computeCrosstalkDominanceMasks(
     if (nLavs === 1) {
       m.fill(1.0);
     } else {
-      const ri = relList[i];
+      const ei = eList[i];
+      const fi = floors[i];
       for (let f = 0; f < nFrames; f++) {
-        let other = -Infinity;
-        for (let j = 0; j < nLavs; j++) if (j !== i && relList[j][f] > other) other = relList[j][f];
-        const wDom = Math.max(0, Math.min(1, (ri[f] - other + 3.0) / 9.0));
-        const wAct = Math.max(0, Math.min(1, (ri[f] + 26.0) / 8.0));
+        let minMargin = Infinity;
+        for (let j = 0; j < nLavs; j++) {
+          if (j === i) continue;
+          const mg = ei[f] - eList[j][f] - dgMat[i * nLavs + j];
+          if (mg < minMargin) minMargin = mg;
+        }
+        const wDom = Math.max(0, Math.min(1, (minMargin + 1.5) / 7.5));
+        const wAct = Math.max(0, Math.min(1, (ei[f] - (fi + 4.0)) / 6.0));
         m[f] = wDom * wAct;
       }
     }

@@ -72,14 +72,14 @@ Real multi-mic recordings (AMI close + distant meetings, ICSI native wireless-la
 
 | Track | Static / Strongest Rival | **`phase-match`** | Gain |
 | --- | ---: | ---: | --- |
-| Real AMI close + distant meetings (`n=14`) | `+1.24 dB` static · `+1.65 dB` OttoAlign2 | **`+1.91 dB`** | Wins `14/14` vs. all rivals (`+2.54 dB` vs. raw) |
+| Real AMI close + distant meetings (`n=14`) | `+1.25 dB` static · `+1.65 dB` OttoAlign2 | **`+1.92 dB`** | Wins `14/14` vs. all rivals (`+2.55 dB` vs. raw) |
 | Real ICSI wireless-lag meetings (`n=8`, `-17..-47 ms`) | `+1.29 dB` static · `+1.68 dB` OttoAlign2 | **`+1.89 dB`** | Wins `8/8` vs. all rivals (coarse-to-fine `±55 ms`) |
-| Real 4-mic acoustic drums (`n=6`, `48 kHz`) | `+0.94 dB` static · `+1.46 dB` OttoAlign2 | **`+1.59 dB`** | Wins `6/6` vs. all rivals (`0.18 dB` timbre drift) |
-| Moving boom + lavalier (`n=20`, `16/20` moving, simulated motion) | `3.35 ms` RMSE · `+0.68 dB` | **`0.03 ms` RMSE · `+2.70 dB`** | `-43.2%` comb notch · `100%` polarity |
-| `48 kHz` stereo tape azimuth (`n=12`, simulated drift) | `+0.59 dB` HF mono sum | **`0.0009 ms` RMSE · `+3.00 dB`** | `100.0%` HF recovery · `100%` polarity |
-| `1 Boom + N Lavs` scenes (`n=5`, simulated bleed) | `1.15 ms` RMSE | **`0.89 ms` RMSE (`+3.47 dB` mix)** | Wins `4/5` test (`5/5` dev) vs. pairwise |
+| Real 4-mic acoustic drums (`n=6`, `48 kHz`) | `+1.10 dB` static · `+1.47 dB` OttoAlign2 | **`+1.56 dB`** | Wins `6/6` vs. all rivals (`0.17 dB` timbre drift) |
+| Moving boom + lavalier (`n=20`, `16/20` moving, simulated motion) | `3.44 ms` RMSE · `+0.64 dB` | **`0.03 ms` RMSE · `+2.70 dB`** | `-42.9%` comb notch · `100%` polarity |
+| `48 kHz` stereo tape azimuth (`n=12`, simulated drift) | `+0.59 dB` HF mono sum | **`0.0015 ms` RMSE · `+3.00 dB`** | `99.9%` HF recovery · `100%` polarity |
+| `1 Boom + N Lavs` scenes (`n=5`, simulated bleed) | `0.66 ms` RMSE | **`0.12 ms` RMSE (`+3.44 dB` mix)** | Wins `5/5` test (`5/5` dev) vs. pairwise |
 
-On CPU (`nice -n 10`, single-threaded BLAS), a 10 s `48 kHz` core solve runs in `681 ms` (Python) / `815 ms` (TypeScript). Uncorrelated speaker and white-noise pairs pass through untouched (`0.0` sample diff). Full splits, time-varying phase ablations, Browser Studio timings, and REAPER DAW parity: [BENCHMARKS.md](BENCHMARKS.md).
+On CPU (`nice -n 10`, single-threaded BLAS), a 10 s `48 kHz` core solve runs in `82.8 ms` (Python) / `81.0 ms` wall (`99.4 ms` CPU, TypeScript) / `57.0 ms` (native C++17). Uncorrelated speaker and white-noise pairs pass through untouched (`0.0` sample diff). Full splits, time-varying phase ablations, Browser Studio timings, and REAPER DAW parity: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Limits and license
 

@@ -18,7 +18,7 @@
           "status": "pass",
           "assertions": [
             "Inverted polarity",
-            "Gain ≥2.4 dB",
+            "Gain \u22652.4 dB",
             "No timecode",
             "Zero horizontal overflow",
             "All target centers reachable"
@@ -76,7 +76,7 @@
           "status": "pass",
           "assertions": [
             "BLEND moved one percent each way",
-            "ALIGNED → STATIC → ALIGNED"
+            "ALIGNED \u2192 STATIC \u2192 ALIGNED"
           ]
         },
         {
@@ -84,7 +84,7 @@
           "status": "pass",
           "assertions": [
             "Blend and phase reset to 50 and 100%",
-            "Dynamic drift ≥5° before toggle and zero with DYN PHASE off"
+            "Dynamic drift \u22655\u00b0 before toggle and zero with DYN PHASE off"
           ]
         },
         {
@@ -94,7 +94,7 @@
             "Dynamic by default",
             "Azimuth unavailable",
             "Mode changes in both directions",
-            "Aligned mix gain ≥2.5 dB"
+            "Aligned mix gain \u22652.5 dB"
           ]
         },
         {
@@ -109,7 +109,7 @@
           "action": "Select AMI Dialogue",
           "status": "pass",
           "assertions": [
-            "Aligned gain ≥1.8 dB"
+            "Aligned gain \u22651.8 dB"
           ]
         },
         {
@@ -117,7 +117,7 @@
           "status": "pass",
           "assertions": [
             "Azimuth and mono selected",
-            "HF gain ≥2.4 dB",
+            "HF gain \u22652.4 dB",
             "Three drift drums and stable readout widths",
             "Stopped transport",
             "Stereo export preserves both channels"
@@ -166,7 +166,7 @@
           "status": "pass",
           "assertions": [
             "Inverted polarity",
-            "Gain ≥2.4 dB",
+            "Gain \u22652.4 dB",
             "No timecode",
             "Zero horizontal overflow",
             "All target centers reachable"
@@ -217,7 +217,7 @@
           "status": "pass",
           "assertions": [
             "Blend and phase reset to 50 and 100%",
-            "Dynamic drift ≥5° before toggle and zero with DYN PHASE off"
+            "Dynamic drift \u22655\u00b0 before toggle and zero with DYN PHASE off"
           ]
         },
         {
@@ -227,7 +227,7 @@
             "Dynamic by default",
             "Azimuth unavailable",
             "Mode changes in both directions",
-            "Aligned mix gain ≥2.5 dB"
+            "Aligned mix gain \u22652.5 dB"
           ]
         },
         {
@@ -242,7 +242,7 @@
           "action": "Select AMI Dialogue",
           "status": "pass",
           "assertions": [
-            "Aligned gain ≥1.8 dB"
+            "Aligned gain \u22651.8 dB"
           ]
         },
         {
@@ -250,7 +250,7 @@
           "status": "pass",
           "assertions": [
             "Azimuth and mono selected",
-            "HF gain ≥2.4 dB",
+            "HF gain \u22652.4 dB",
             "Three drift drums and stable readout widths",
             "Stopped transport",
             "Stereo export preserves both channels"
@@ -295,7 +295,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": null,
-      "sha256": "1136aaf74ea1617a2b1d5b2b4984f825841e3fa92e89b6ca45b6ae3d1d04d311"
+      "sha256": "0e4c362f1025144fe40c4d0629c48bc114a1e0ef33967b8280e982556a5ddbb2"
     },
     "boom_sum_wav": {
       "filename": "phase-match-boom-sum-24b.wav",
@@ -305,7 +305,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": null,
-      "sha256": "6c38d1708d41d951ed0168c3e70b793e8efaae5d4b32de61201b94e8f5bb79c8"
+      "sha256": "1f288e2341eb1dc884c16d0401902236148c92668adf3a0e6a6854ef1f1dad1d"
     },
     "boom_ir_wav": {
       "filename": "phase-match-boom-phase-ir.wav",
@@ -315,13 +315,13 @@
       "bit_depth": 24,
       "duration_s": 0.043,
       "bwf_time_reference": null,
-      "sha256": "be6fe1e1436b8f490a5b422221117f5f8e6c0a3259562d8cd955111c7bec6899"
+      "sha256": "e465db9efbb668437b32d147f72f47cb9b4075a2a592831b4dc97da6d2c6c617"
     },
     "boom_delay_json": {
       "filename": "phase-match-boom-delay.json",
       "format": "phase-match-trajectory-v1",
       "points": 322,
-      "sha256": "f3107219a75b1a7f44c4848cb77f540319fbe69946fd572654211a582b4f1495"
+      "sha256": "09de81dde6067d50e76f1408c6678e8cb559a791547fe9311955c318a76661d4"
     },
     "azimuth_stereo_wav": {
       "filename": "phase-match-azimuth-stereo-24b.wav",
@@ -331,7 +331,7 @@
       "bit_depth": 24,
       "duration_s": 4.5,
       "bwf_time_reference": null,
-      "sha256": "8ccf8f6366b55d54b2195d6cabb6734835bc4a233698ae42268d3b90384981b0"
+      "sha256": "5ddd6ea10cb2a77d14d612da322c5a4ee98b3a0c63535e11d7a574da72fc02b4"
     },
     "custom_bwf_aligned_wav": {
       "filename": "phase-match-custom-aligned-24b.wav",
@@ -341,7 +341,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": 172800000,
-      "sha256": "862c266abac89579f1d7259e133ced9a74f5fecd8c21b168776ab6cb583afbe4"
+      "sha256": "b7b2c4ae574ddb7b3c4c4ade01870603a8b8134ded6137de40f8197b7fea9285"
     },
     "custom_bwf_sum_wav": {
       "filename": "phase-match-custom-sum-24b.wav",
@@ -351,7 +351,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": 172800000,
-      "sha256": "399dee2ce2b50edb87dba25736e3f24d952214a31ebf0fd179a30bf49de95803"
+      "sha256": "6cf870173407e49a700493e79c50d1c77d093f12eaabf99c50923326386a86b5"
     },
     "custom_bwf_ir_wav": {
       "filename": "phase-match-custom-phase-ir.wav",
@@ -361,7 +361,7 @@
       "bit_depth": 24,
       "duration_s": 0.043,
       "bwf_time_reference": null,
-      "sha256": "d7dbab7167bdb3a49f68b268c6f3093af58d583c18e861c34bdb78b8f2a02e22"
+      "sha256": "1a5214fbb5d4642d67296345c03975d07a61cbec438499b5728364be320086cb"
     },
     "custom_bwf_tape_stereo_wav": {
       "filename": "phase-match-custom-stereo-24b.wav",
@@ -371,7 +371,7 @@
       "bit_depth": 24,
       "duration_s": 4.5,
       "bwf_time_reference": 259200000,
-      "sha256": "b926cf9c3968f7f4a3348c8ed584615b5293a118f197e135c1a5d97740172f0c"
+      "sha256": "b2e6f1b992b0a123dc940117021e1f43c524e855a6a44a08afcb512b5a5c5d6d"
     }
   },
   "desktop": {
@@ -503,36 +503,36 @@
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "+5.77",
+        "r-delay": "+5.88",
         "r-gain": "+2.7",
-        "r-notch": "-1.3",
+        "r-notch": "-1.4",
         "r-phi": "48"
       },
       "multimic": {
         "r-pol": "+/-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-3.3/-8.1",
+        "r-delay": "-3.2/-7.9",
         "r-gain": "+3.3",
         "r-notch": "+3.7",
-        "r-phi": "49"
+        "r-phi": "50"
       },
       "tape": {
         "r-pol": "+",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-0.17",
+        "r-delay": "-0.16",
         "r-gain": "+2.9",
-        "r-notch": "-4.2",
+        "r-notch": "-4.1",
         "r-phi": "0"
       },
       "user": {
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "01:00:00",
-        "r-delay": "+5.77",
+        "r-delay": "+5.88",
         "r-gain": "+2.7",
-        "r-notch": "-1.3",
+        "r-notch": "-1.4",
         "r-phi": "48"
       }
     },
@@ -541,7 +541,7 @@
         "preset": "boom",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 48.12,
+        "dynamicPhaseDriftDeg": 48.43,
         "isMultiMic": false,
         "crosstalkRejectedPct": null,
         "mixGainBefore": null,
@@ -550,14 +550,14 @@
         "mono": false,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 170,
+        "solveMs": 38,
         "polarity": -1,
-        "meanDelayMs": 5.767,
-        "delayRangeMs": 7.657,
-        "gainBefore": 0.242,
-        "gainAfter": 2.745,
-        "notchBefore": 3.974,
-        "notchAfter": 2.71,
+        "meanDelayMs": 5.883,
+        "delayRangeMs": 7.658,
+        "gainBefore": 0.239,
+        "gainAfter": 2.746,
+        "notchBefore": 3.813,
+        "notchAfter": 2.463,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 249600,
@@ -567,25 +567,25 @@
         "preset": "multimic",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 12.97,
+        "dynamicPhaseDriftDeg": 16.43,
         "isMultiMic": true,
         "crosstalkRejectedPct": [
-          51.8,
-          45.7
+          45.6,
+          54.4
         ],
         "mixGainBefore": -0.437,
-        "mixGainAfter": 3.268,
+        "mixGainAfter": 3.26,
         "ab": "aligned",
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 128,
+        "solveMs": 86,
         "polarity": 1,
-        "meanDelayMs": -3.317,
-        "delayRangeMs": 3.379,
-        "gainBefore": -0.203,
-        "gainAfter": 2.882,
-        "notchBefore": 5.516,
+        "meanDelayMs": -3.239,
+        "delayRangeMs": 3.372,
+        "gainBefore": -0.191,
+        "gainAfter": 2.879,
+        "notchBefore": 5.592,
         "notchAfter": 0.208,
         "phaseStrength": 1,
         "blend": 0.5,
@@ -605,14 +605,14 @@
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 125,
+        "solveMs": 40,
         "polarity": 1,
-        "meanDelayMs": 1.925,
+        "meanDelayMs": 1.926,
         "delayRangeMs": 0.297,
-        "gainBefore": -1.895,
-        "gainAfter": 2.147,
-        "notchBefore": 6.842,
-        "notchAfter": 1.262,
+        "gainBefore": -1.946,
+        "gainAfter": 2.129,
+        "notchBefore": 6.546,
+        "notchAfter": 1.31,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 83200,
@@ -631,14 +631,14 @@
         "mono": true,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 107,
+        "solveMs": 53,
         "polarity": 1,
-        "meanDelayMs": -0.174,
-        "delayRangeMs": 0.936,
-        "gainBefore": -0.179,
-        "gainAfter": 2.923,
-        "notchBefore": 4.414,
-        "notchAfter": 0.26,
+        "meanDelayMs": -0.164,
+        "delayRangeMs": 0.895,
+        "gainBefore": -0.176,
+        "gainAfter": 2.921,
+        "notchBefore": 4.4,
+        "notchAfter": 0.252,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 216000,
@@ -647,8 +647,8 @@
     },
     "stopped_correlation": {
       "unaligned": 0.0062,
-      "static": 0.0346,
-      "aligned": 0.8197
+      "static": 0.03781,
+      "aligned": 0.82051
     },
     "screenshots": [
       "docs/assets/studio-desktop-boom.png",
@@ -786,36 +786,36 @@
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "+5.77",
+        "r-delay": "+5.88",
         "r-gain": "+2.7",
-        "r-notch": "-1.3",
+        "r-notch": "-1.4",
         "r-phi": "48"
       },
       "multimic": {
         "r-pol": "+/-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-3.3/-8.1",
+        "r-delay": "-3.2/-7.9",
         "r-gain": "+3.3",
         "r-notch": "+3.7",
-        "r-phi": "49"
+        "r-phi": "50"
       },
       "tape": {
         "r-pol": "+",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-0.17",
+        "r-delay": "-0.16",
         "r-gain": "+2.9",
-        "r-notch": "-4.2",
+        "r-notch": "-4.1",
         "r-phi": "0"
       },
       "user": {
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "01:00:00",
-        "r-delay": "+5.77",
+        "r-delay": "+5.88",
         "r-gain": "+2.7",
-        "r-notch": "-1.3",
+        "r-notch": "-1.4",
         "r-phi": "48"
       }
     },
@@ -824,7 +824,7 @@
         "preset": "boom",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 48.12,
+        "dynamicPhaseDriftDeg": 48.43,
         "isMultiMic": false,
         "crosstalkRejectedPct": null,
         "mixGainBefore": null,
@@ -833,14 +833,14 @@
         "mono": false,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 197,
+        "solveMs": 70,
         "polarity": -1,
-        "meanDelayMs": 5.767,
-        "delayRangeMs": 7.657,
-        "gainBefore": 0.242,
-        "gainAfter": 2.745,
-        "notchBefore": 3.974,
-        "notchAfter": 2.71,
+        "meanDelayMs": 5.883,
+        "delayRangeMs": 7.658,
+        "gainBefore": 0.239,
+        "gainAfter": 2.746,
+        "notchBefore": 3.813,
+        "notchAfter": 2.463,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 249600,
@@ -850,25 +850,25 @@
         "preset": "multimic",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 12.97,
+        "dynamicPhaseDriftDeg": 16.43,
         "isMultiMic": true,
         "crosstalkRejectedPct": [
-          51.8,
-          45.7
+          45.6,
+          54.4
         ],
         "mixGainBefore": -0.437,
-        "mixGainAfter": 3.268,
+        "mixGainAfter": 3.26,
         "ab": "aligned",
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 154,
+        "solveMs": 98,
         "polarity": 1,
-        "meanDelayMs": -3.317,
-        "delayRangeMs": 3.379,
-        "gainBefore": -0.203,
-        "gainAfter": 2.882,
-        "notchBefore": 5.516,
+        "meanDelayMs": -3.239,
+        "delayRangeMs": 3.372,
+        "gainBefore": -0.191,
+        "gainAfter": 2.879,
+        "notchBefore": 5.592,
         "notchAfter": 0.208,
         "phaseStrength": 1,
         "blend": 0.5,
@@ -888,14 +888,14 @@
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 110,
+        "solveMs": 37,
         "polarity": 1,
-        "meanDelayMs": 1.925,
+        "meanDelayMs": 1.926,
         "delayRangeMs": 0.297,
-        "gainBefore": -1.895,
-        "gainAfter": 2.147,
-        "notchBefore": 6.842,
-        "notchAfter": 1.262,
+        "gainBefore": -1.946,
+        "gainAfter": 2.129,
+        "notchBefore": 6.546,
+        "notchAfter": 1.31,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 83200,
@@ -914,14 +914,14 @@
         "mono": true,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 108,
+        "solveMs": 50,
         "polarity": 1,
-        "meanDelayMs": -0.174,
-        "delayRangeMs": 0.936,
-        "gainBefore": -0.179,
-        "gainAfter": 2.923,
-        "notchBefore": 4.414,
-        "notchAfter": 0.26,
+        "meanDelayMs": -0.164,
+        "delayRangeMs": 0.895,
+        "gainBefore": -0.176,
+        "gainAfter": 2.921,
+        "notchBefore": 4.4,
+        "notchAfter": 0.252,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 216000,
@@ -930,8 +930,8 @@
     },
     "stopped_correlation": {
       "unaligned": 0.0062,
-      "static": 0.0346,
-      "aligned": 0.8197
+      "static": 0.03781,
+      "aligned": 0.82051
     },
     "screenshots": [
       "docs/assets/studio-mobile-first.png"

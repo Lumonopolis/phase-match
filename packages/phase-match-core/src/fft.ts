@@ -79,20 +79,8 @@ function getPlan(n: number): FftPlan {
   return plan;
 }
 
-export function fftInPlace(re: Float64Array, im: Float64Array, inverse = false): void {
-  const n = re.length;
-  const { bitRev, cos, sin, sinInv } = getPlan(n);
-  for (let i = 0; i < n; i++) {
-    const j = bitRev[i];
-    if (i < j) {
-      let tmp = re[i];
-      re[i] = re[j];
-      re[j] = tmp;
-      tmp = im[i];
-      im[i] = im[j];
-      im[j] = tmp;
-    }
-  }
+function fftStagesInPlace(re: Float64Array, im: Float64Array, plan: FftPlan, inverse: boolean): void {
+  const { n, cos, sin, sinInv } = plan;
   if (n >= 2) {
     for (let i = 0; i < n; i += 2) {
       const r0 = re[i], i0 = im[i];
@@ -126,7 +114,6 @@ export function fftInPlace(re: Float64Array, im: Float64Array, inverse = false):
   const s = inverse ? -1 : 1;
   let size = 8;
   for (; size * 2 <= n; size <<= 2) {
-    // Merged radix-4 DIT (combines stages `size` and `2*size` in registers)
     const block = size << 1;
     const q = size >> 1;
     const step2 = n / block;
@@ -202,6 +189,63 @@ export function fftInPlace(re: Float64Array, im: Float64Array, inverse = false):
       re[i] *= invN;
       im[i] *= invN;
     }
+  }
+}
+
+export function fftInPlace(re: Float64Array, im: Float64Array, inverse = false): void {
+  const n = re.length;
+  const plan = getPlan(n);
+  const { bitRev } = plan;
+  for (let i = 0; i < n; i++) {
+    const j = bitRev[i];
+    if (i < j) {
+      let tmp = re[i];
+      re[i] = re[j];
+      re[j] = tmp;
+      tmp = im[i];
+      im[i] = im[j];
+      im[j] = tmp;
+    }
+  }
+  fftStagesInPlace(re, im, plan, inverse);
+}
+
+export function rfftWindowedInto(
+  x: Float64Array,
+  srcOffset: number,
+  win: Float64Array,
+  nFft: number,
+  zRe: Float64Array,
+  zIm: Float64Array,
+  reOut: Float64Array,
+  imOut: Float64Array,
+  dstOffset = 0
+): void {
+  const m = nFft >> 1;
+  const plan = getPlan(m);
+  const { bitRev } = plan;
+  for (let i = 0; i < m; i++) {
+    const p = i << 1;
+    const j = bitRev[i];
+    zRe[j] = x[srcOffset + p] * win[p];
+    zIm[j] = x[srcOffset + p + 1] * win[p + 1];
+  }
+  fftStagesInPlace(zRe, zIm, plan, false);
+  const { cos, sin } = getRealTwiddle(nFft);
+  reOut[dstOffset] = zRe[0] + zIm[0];
+  imOut[dstOffset] = 0;
+  reOut[dstOffset + m] = zRe[0] - zIm[0];
+  imOut[dstOffset + m] = 0;
+  for (let k = 1; k < m; k++) {
+    const mk = m - k;
+    const a = zRe[k], b = zIm[k], c = zRe[mk], d = zIm[mk];
+    const eRe = 0.5 * (a + c);
+    const eIm = 0.5 * (b - d);
+    const oRe = 0.5 * (b + d);
+    const oIm = 0.5 * (c - a);
+    const wr = cos[k], wi = sin[k];
+    reOut[dstOffset + k] = eRe + wr * oRe - wi * oIm;
+    imOut[dstOffset + k] = eIm + wr * oIm + wi * oRe;
   }
 }
 

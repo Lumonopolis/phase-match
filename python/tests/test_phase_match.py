@@ -634,3 +634,56 @@ def test_large_wireless_offset_and_uncorrelated_passthrough() -> None:
         assert res_u.mean_delay_ms == 0.0
         assert res_u.delay_range_ms == 0.0
         assert float(np.max(np.abs(res_u.aligned_target - t_u))) == 0.0
+
+
+def test_multimic_sparse_quiet_speaker_bleed_calibration() -> None:
+    """3-actor roundtable where Actor 1 speaks briefly at -12 dB below Actors 0/2 with -9.5 dB bleed."""
+    from phase_match import align_multimic
+
+    sr = 16000
+    dur = 8.0
+    n = int(round(dur * sr))
+    t = np.arange(n, dtype=np.float64) / float(sr)
+    a0 = _make_speech_like(dur, sr, seed=401)
+    a1 = _make_speech_like(dur, sr, seed=402) * 0.25  # -12 dB quieter speaker!
+    a2 = _make_speech_like(dur, sr, seed=403)
+
+    def win(start: float, end: float) -> np.ndarray:
+        g = np.zeros(n, dtype=np.float64)
+        i0, i1 = int(start * sr), int(end * sr)
+        g[i0:i1] = 1.0
+        fade = min(int(0.05 * sr), (i1 - i0) // 4)
+        if fade > 1:
+            r = np.linspace(0.0, 1.0, fade)
+            g[i0 : i0 + fade] *= r
+            g[i1 - fade : i1] *= r[::-1]
+        return g
+
+    s0 = a0 * (win(0.2, 2.5) + win(5.4, 7.6))
+    s1 = a1 * win(2.6, 3.8)  # brief 1.2 s turn (15% of clip)
+    s2 = a2 * win(3.9, 5.5)
+
+    taus = [2.0 + 0.4 * t, 10.5 + 0.3 * t, 16.0 - 0.4 * t]
+    bleed = 10.0 ** (-9.5 / 20.0)
+    bsh = np.full(n, -3.5 * sr / 1000.0)
+    rng = np.random.default_rng(404)
+    lavs = [
+        s0 + bleed * resample_variable_delay(s1 + s2, bsh) + rng.standard_normal(n) * 0.001,
+        s1 + bleed * resample_variable_delay(s0 + s2, bsh) + rng.standard_normal(n) * 0.001,
+        s2 + bleed * resample_variable_delay(s0 + s1, bsh) + rng.standard_normal(n) * 0.001,
+    ]
+    boom = (
+        resample_variable_delay(s0, -taus[0] * sr / 1000.0)
+        - resample_variable_delay(s1, -taus[1] * sr / 1000.0)  # Actor 1 polarity inverted!
+        + resample_variable_delay(s2, -taus[2] * sr / 1000.0)
+        + rng.standard_normal(n) * 0.001
+    )
+
+    res = align_multimic(boom, lavs, sr=sr, strategy="lavs_to_boom", dynamic_phase=True)
+    assert [r.polarity for r in res.lav_results] == [1, -1, 1]
+    ts = res.lav_results[1].delay_times_s
+    m1 = (ts >= 2.75) & (ts <= 3.65)
+    t1_ref = -np.interp(ts, t, taus[1])
+    rmse1 = math.sqrt(float(np.mean((res.lav_results[1].delay_ms[m1] - t1_ref[m1]) ** 2)))
+    assert rmse1 < 0.08, f"Sparse quiet speaker RMSE too high: {rmse1:.4f} ms"
+    assert res.mix_gain_after_db > res.mix_gain_before_db + 1.5

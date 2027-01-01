@@ -187,7 +187,7 @@ with tempfile.TemporaryDirectory() as td:
   assert.equal(ts48.metricsAfter.hfSumGainDb, py.az.hf_after);
 });
 
-test("10s @ 48 kHz solves in <600ms CPU for both dynamic and azimuth, exports & edge guards", () => {
+test("10s @ 48 kHz solves in <250ms CPU for both dynamic and azimuth, exports & edge guards", () => {
   const sr = 48000;
   const ref = makeSpeechLike(10.0, sr, 9);
   const n = ref.length;
@@ -207,7 +207,7 @@ test("10s @ 48 kHz solves in <600ms CPU for both dynamic and azimuth, exports & 
     alignStereoAzimuth(ref.subarray(0, sr), tgtAz.subarray(0, sr), sr);
   }
 
-  const cpuBudgetMs = process.env.CI ? 3000 : 1200;
+  const cpuBudgetMs = process.env.CI ? 1500 : 250;
   const c0 = process.cpuUsage();
   const resDyn = alignPair(ref, tgtDyn, sr, { mode: "dynamic" });
   const u0 = process.cpuUsage(c0);
@@ -636,4 +636,110 @@ with tempfile.TemporaryDirectory() as td:
   for (let i = 0; i < dUnc.length; i++) uncDiff = Math.max(uncDiff, Math.abs(tsU.alignedTarget[i] - dUnc[i]));
   assert.equal(uncDiff, 0);
   assert.equal(py.u_max_diff, 0);
+});
+
+test("Sparse quiet 3-actor Multi-Mic bleed calibration <1e-9 Python <-> TypeScript parity", () => {
+  const sr = 16000;
+  const dur = 6.0;
+  const n = Math.round(dur * sr);
+  const a0 = makeSpeechLike(dur, sr, 501);
+  const a1 = makeSpeechLike(dur, sr, 502);
+  const a2 = makeSpeechLike(dur, sr, 503);
+  const s0 = new Float64Array(n);
+  const s1 = new Float64Array(n);
+  const s2 = new Float64Array(n);
+  const sh0 = new Float64Array(n);
+  const sh1 = new Float64Array(n);
+  const sh2 = new Float64Array(n);
+  const shB = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const g0 = (t >= 0.2 && t <= 1.8) || (t >= 4.2 && t <= 5.7) ? 1.0 : 0.0;
+    const g1 = t >= 1.9 && t <= 2.9 ? 0.25 : 0.0; // brief -12 dB quieter turn!
+    const g2 = t >= 3.0 && t <= 4.1 ? 1.0 : 0.0;
+    s0[i] = a0[i] * g0;
+    s1[i] = a1[i] * g1;
+    s2[i] = a2[i] * g2;
+    sh0[i] = -(2.0 + 0.4 * t) * (sr / 1000);
+    sh1[i] = -(10.5 + 0.3 * t) * (sr / 1000);
+    sh2[i] = -(15.5 - 0.4 * t) * (sr / 1000);
+    shB[i] = -3.5 * (sr / 1000);
+  }
+  const bleed = Math.pow(10, -9.5 / 20);
+  const b0 = resampleVariableDelay(s0, sh0);
+  const b1 = resampleVariableDelay(s1, sh1);
+  const b2 = resampleVariableDelay(s2, sh2);
+  const s12 = new Float64Array(n), s02 = new Float64Array(n), s01 = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    s12[i] = s1[i] + s2[i];
+    s02[i] = s0[i] + s2[i];
+    s01[i] = s0[i] + s1[i];
+  }
+  const bl0 = resampleVariableDelay(s12, shB);
+  const bl1 = resampleVariableDelay(s02, shB);
+  const bl2 = resampleVariableDelay(s01, shB);
+  const boom = new Float64Array(n), l0 = new Float64Array(n), l1 = new Float64Array(n), l2 = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    boom[i] = b0[i] - b1[i] + b2[i]; // Actor 1 inverted!
+    l0[i] = s0[i] + bleed * bl0[i];
+    l1[i] = s1[i] + bleed * bl1[i];
+    l2[i] = s2[i] + bleed * bl2[i];
+  }
+  const wB = encodeWav(boom, sr, 24), w0 = encodeWav(l0, sr, 24), w1 = encodeWav(l1, sr, 24), w2 = encodeWav(l2, sr, 24);
+  const pyScript = `
+import base64, json, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, ${JSON.stringify(resolve(PROJECT_ROOT, "python"))})
+from phase_match import align_multimic, load_wav
+payload = json.loads(sys.stdin.read())
+with tempfile.TemporaryDirectory() as td:
+    p = Path(td)
+    for k in ("b", "l0", "l1", "l2"):
+        (p / f"{k}.wav").write_bytes(base64.b64decode(payload[k]))
+    bm, _ = load_wav(p / "b.wav", mono=True)
+    lavs = [load_wav(p / f"l{i}.wav", mono=True)[0] for i in range(3)]
+    res = align_multimic(bm, lavs, sr=16000, strategy="lavs_to_boom", dynamic_phase=True)
+    print(json.dumps({
+        "pols": [r.polarity for r in res.lav_results],
+        "d1": res.lav_results[1].delay_ms.tolist(),
+        "mix_sample": res.aligned_mix[::47].tolist(),
+    }))
+`;
+  const py = JSON.parse(
+    execFileSync("python3", ["-c", pyScript], {
+      input: JSON.stringify({
+        b: Buffer.from(wB).toString("base64"),
+        l0: Buffer.from(w0).toString("base64"),
+        l1: Buffer.from(w1).toString("base64"),
+        l2: Buffer.from(w2).toString("base64"),
+      }),
+      encoding: "utf8",
+    })
+  );
+  const ts = alignMultimic(
+    decodeWav(wB).mono,
+    [decodeWav(w0).mono, decodeWav(w1).mono, decodeWav(w2).mono],
+    sr,
+    { strategy: "lavs_to_boom", dynamicPhase: true }
+  );
+  assert.deepEqual(ts.lavResults.map((r) => r.polarity), [1, -1, 1]);
+  assert.deepEqual(py.pols, [1, -1, 1]);
+  let maxD = 0, maxM = 0;
+  for (let i = 0; i < py.d1.length; i++) maxD = Math.max(maxD, Math.abs(ts.lavResults[1].delayMs[i] - py.d1[i]));
+  for (let i = 0; i < py.mix_sample.length; i++) maxM = Math.max(maxM, Math.abs(ts.alignedMix[i * 47] - py.mix_sample[i]));
+  assert.ok(maxD < 1e-9, `Sparse 3-actor delay parity diff=${maxD}`);
+  assert.ok(maxM < 1e-9, `Sparse 3-actor mix parity diff=${maxM}`);
+  // Verify Actor 1 delay is locked accurately near -11.2 ms during [2.0..2.8s]
+  const tsTimes = ts.lavResults[1].delayTimesS;
+  let sq = 0, cnt = 0;
+  for (let i = 0; i < tsTimes.length; i++) {
+    if (tsTimes[i] >= 2.05 && tsTimes[i] <= 2.75) {
+      const truth = -(10.5 + 0.3 * tsTimes[i]);
+      const e = ts.lavResults[1].delayMs[i] - truth;
+      sq += e * e;
+      cnt++;
+    }
+  }
+  const rmse1 = Math.sqrt(sq / Math.max(1, cnt));
+  assert.ok(rmse1 < 0.08, `Sparse quiet Actor 1 RMSE=${rmse1.toFixed(4)} ms`);
 });
