@@ -1,6 +1,6 @@
 {
   "name": "@lumonopolis/phase-match",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency TypeScript phase aligner for moving boom + lavalier dialogue, multi-actor scenes, and drifting stereo tape azimuth.",
   "license": "MIT",
   "author": "Lumonopolis",
