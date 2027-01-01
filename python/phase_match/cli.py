@@ -129,7 +129,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_al.add_argument("--allpass-ir", type=Path, help="Optional allpass spectral phase FIR WAV output.")
     p_al.add_argument("--trajectory", type=Path, help="Optional delay trajectory (.json or .csv).")
     p_al.add_argument("--mode", choices=["dynamic", "static"], default="dynamic")
-    p_al.add_argument("--max-delay-ms", type=float, default=25.0)
+    p_al.add_argument("--max-delay-ms", type=float, default=55.0)
     p_al.add_argument("--no-spectral-phase", action="store_true")
     p_al.add_argument("--static-phase", action="store_true", help="Use frozen global allpass FIR instead of time-varying dynamic spectral phase.")
     p_al.add_argument("--sr", type=int, default=None)
@@ -311,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
                         planned_outs.append(args.out_dir / f"{stem}_delay.{args.trajectory}")
                 _check_output_collisions(planned_outs, ref_files + tgt_files)
 
-                max_d = 25.0 if args.max_delay_ms is None else args.max_delay_ms
+                max_d = 55.0 if args.max_delay_ms is None else args.max_delay_ms
                 args.out_dir.mkdir(parents=True, exist_ok=True)
                 for tp in tgt_files:
                     rp = ref_by_stem[tp.stem.lower()]
@@ -387,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 args.out_dir.mkdir(parents=True, exist_ok=True)
                 if args.workflow == "boom-lav":
-                    max_d = 25.0 if args.max_delay_ms is None else args.max_delay_ms
+                    max_d = 55.0 if args.max_delay_ms is None else args.max_delay_ms
                     tgt_ch = 1 - ref_ch
                     for ip in in_files:
                         stem = ip.stem

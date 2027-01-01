@@ -118,6 +118,180 @@ def _smooth_welch_3(arr: np.ndarray) -> np.ndarray:
     return out
 
 
+def _shift_integer_samples(x: np.ndarray, shift: int) -> np.ndarray:
+    """Zero-padded integer sample shift matching resample_variable_delay(x, +shift): y[i] = x[i + shift]."""
+    n = x.size
+    if shift == 0 or n == 0:
+        return x.copy()
+    out = np.zeros(n, dtype=np.float64)
+    if shift > 0:
+        if shift < n:
+            out[: n - shift] = x[shift:]
+    else:
+        ash = -shift
+        if ash < n:
+            out[ash:] = x[: n - ash]
+    return out
+
+
+def _estimate_coarse_lag_samples(
+    ref: np.ndarray,
+    tgt: np.ndarray,
+    sr: int,
+    max_delay_ms: float,
+    f_lo: float,
+    f_hi: float,
+    external_weights: np.ndarray | None = None,
+) -> tuple[int, float]:
+    """Fast 2x zero-padded linear Welch GCC-PHAT over [-max_delay_ms, +max_delay_ms] (zero circular wraparound)."""
+    n = min(ref.size, tgt.size)
+    if n < 64 or max_delay_ms <= 0.0:
+        return 0, 0.0
+    need_win = max(4096 if sr <= 24000 else 8192, int(math.ceil(4.0 * max_delay_ms * sr / 1000.0)))
+    win_c = 1 << int(math.ceil(math.log2(max(256, need_win))))
+    win_c = min(win_c, 16384 if sr <= 24000 else 32768)
+    n_fft_c = 2 * win_c
+    hop_c = win_c // 2
+
+    hw = np.hanning(win_c + 1)[:-1]
+    freqs = rfftfreq(n_fft_c, 1.0 / sr)
+    bmask = _cosine_band_mask(freqs, f_lo, min(f_hi, sr * 0.44))
+    band_sel = bmask > 0.5
+
+    if n < win_c:
+        n_frames = 1
+    else:
+        n_frames = 1 + (n - win_c) // hop_c
+
+    ew_frames = np.ones(n_frames, dtype=np.float64)
+    if external_weights is not None:
+        ew = np.asarray(external_weights, dtype=np.float64).ravel()
+        if ew.size > 1:
+            t_c = (np.arange(n_frames, dtype=np.float64) * hop_c + 0.5 * win_c) / float(sr)
+            t_e = np.linspace(0.0, max(n / float(sr), 1e-6), ew.size, dtype=np.float64)
+            ew_frames = np.clip(np.interp(t_c, t_e, ew), 0.0, 1.0)
+
+    X_list = []
+    Y_list = []
+    er = np.empty(n_frames, dtype=np.float64)
+    et = np.empty(n_frames, dtype=np.float64)
+    for f in range(n_frames):
+        s = f * hop_c
+        xr = ref[s : s + win_c]
+        yt = tgt[s : s + win_c]
+        if xr.size < win_c:
+            xr = np.pad(xr, (0, win_c - xr.size))
+            yt = np.pad(yt, (0, win_c - yt.size))
+        Xf = rfft(xr * hw, n=n_fft_c)
+        Yf = rfft(yt * hw, n=n_fft_c)
+        X_list.append(Xf)
+        Y_list.append(Yf)
+        er[f] = 10.0 * math.log10(float(np.sum(Xf[band_sel].real ** 2 + Xf[band_sel].imag ** 2)) + 1e-18)
+        et[f] = 10.0 * math.log10(float(np.sum(Yf[band_sel].real ** 2 + Yf[band_sel].imag ** 2)) + 1e-18)
+
+    p95_r = float(np.percentile(er, 95))
+    p95_t = float(np.percentile(et, 95))
+    Sxy = np.zeros(freqs.size, dtype=np.complex128)
+    Sxx = np.zeros(freqs.size, dtype=np.float64)
+    Syy = np.zeros(freqs.size, dtype=np.float64)
+    w_sum = 0.0
+    for f in range(n_frames):
+        wf = float(np.clip((er[f] - (p95_r - 24.0)) / 10.0, 0.0, 1.0)) * float(
+            np.clip((et[f] - (p95_t - 24.0)) / 10.0, 0.0, 1.0)
+        ) * float(ew_frames[f])
+        if wf <= 1e-6:
+            continue
+        Xf, Yf = X_list[f], Y_list[f]
+        Sxy += wf * (np.conj(Xf) * Yf)
+        Sxx += wf * (Xf.real * Xf.real + Xf.imag * Xf.imag)
+        Syy += wf * (Yf.real * Yf.real + Yf.imag * Yf.imag)
+        w_sum += wf
+    if w_sum <= 1e-6:
+        for f in range(n_frames):
+            Xf, Yf = X_list[f], Y_list[f]
+            Sxy += np.conj(Xf) * Yf
+            Sxx += Xf.real * Xf.real + Xf.imag * Xf.imag
+            Syy += Yf.real * Yf.real + Yf.imag * Yf
+
+    mag = np.abs(Sxy)
+    coh = np.clip((mag * mag) / (Sxx * Syy + 1e-18), 0.0, 1.0)
+    med_mag = float(np.median(mag[band_sel])) + 1e-12 if np.any(band_sel) else 1e-12
+    G = (Sxy / (mag + 0.15 * med_mag + 1e-12)) * np.sqrt(coh) * bmask
+    corr = irfft(G, n=n_fft_c)
+    k_max = min(win_c - 2, max(8, int(math.ceil(max_delay_ms * sr / 1000.0))))
+    lags_idx = np.concatenate([np.arange(n_fft_c - k_max, n_fft_c), np.arange(0, k_max + 1)])
+    sub = corr[lags_idx]
+    abs_sub = np.abs(sub)
+    pk_i = int(np.argmax(abs_sub))
+    pk = float(abs_sub[pk_i])
+    med = float(np.median(abs_sub))
+    mad = float(np.median(np.abs(abs_sub - med))) + 1e-12
+    psr = (pk - med) / mad
+    return int(pk_i - k_max), float(psr)
+
+
+def _check_coherent_lock(
+    ref: np.ndarray,
+    tgt_time: np.ndarray,
+    sr: int,
+    f_lo: float,
+    f_hi: float,
+) -> tuple[bool, float, float]:
+    """Verify genuine time-aligned cross-correlation lock (guards uncorrelated/noise pairs against warble)."""
+    n = min(ref.size, tgt_time.size)
+    win = 2048 if sr <= 24000 else 4096
+    n_fft = 2 * win
+    hop = win // 2
+    hw = np.hanning(win + 1)[:-1]
+    freqs = rfftfreq(n_fft, 1.0 / sr)
+    bmask = _cosine_band_mask(freqs, f_lo, min(f_hi, sr * 0.44))
+    band_sel = bmask > 0.5
+    n_frames = 1 if n < win else (1 + (n - win) // hop)
+
+    Sxy = np.zeros(freqs.size, dtype=np.complex128)
+    Sxx = np.zeros(freqs.size, dtype=np.float64)
+    Syy = np.zeros(freqs.size, dtype=np.float64)
+    n_act = 0
+    for f in range(n_frames):
+        s = f * hop
+        xr = ref[s : s + win]
+        yt = tgt_time[s : s + win]
+        if xr.size < win:
+            xr = np.pad(xr, (0, win - xr.size))
+            yt = np.pad(yt, (0, win - yt.size))
+        ex = float(np.mean(xr * xr))
+        ey = float(np.mean(yt * yt))
+        if ex < 1e-12 or ey < 1e-12:
+            continue
+        Xf = rfft(xr * hw, n=n_fft)
+        Yf = rfft(yt * hw, n=n_fft)
+        Sxy += np.conj(Xf) * Yf
+        Sxx += Xf.real * Xf.real + Xf.imag * Xf.imag
+        Syy += Yf.real * Yf.real + Yf.imag * Yf.imag
+        n_act += 1
+    if n_act == 0:
+        return False, 0.0, 0.0
+
+    mag = np.abs(Sxy)
+    coh = np.clip((mag * mag) / (Sxx * Syy + 1e-18), 0.0, 1.0)
+    mean_coh = float(np.mean(coh[band_sel])) if np.any(band_sel) else 0.0
+    med_mag = float(np.median(mag[band_sel])) + 1e-12 if np.any(band_sel) else 1e-12
+    G = (Sxy / (mag + 0.15 * med_mag + 1e-12)) * np.sqrt(coh) * bmask
+    corr = irfft(G, n=n_fft)
+    k_max = min(win - 2, max(16, int(round(0.025 * sr))))
+    lags_idx = np.concatenate([np.arange(n_fft - k_max, n_fft), np.arange(0, k_max + 1)])
+    sub = corr[lags_idx]
+    abs_sub = np.abs(sub)
+    med = float(np.median(abs_sub))
+    mad = float(np.median(np.abs(abs_sub - med))) + 1e-12
+    r0 = min(k_max, max(2, int(round(0.0025 * sr))))
+    pk0 = float(np.max(abs_sub[k_max - r0 : k_max + r0 + 1]))
+    psr0 = (pk0 - med) / mad
+    coh_floor = max(0.08, 1.5 / float(max(n_act, 1)))
+    locked = not (psr0 < 12.0 or mean_coh < 0.04 or (psr0 < 22.0 and mean_coh < coh_floor))
+    return locked, float(psr0), float(mean_coh)
+
+
 def _compute_gcc_cost_volume(
     ref: np.ndarray,
     tgt: np.ndarray,
@@ -130,7 +304,9 @@ def _compute_gcc_cost_volume(
     upsample_lag: int = 2,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
     """Compute signed regularized coherence-weighted GCC-PHAT volume C[T, K] and frame confidence w[T]."""
-    n_fft = 1 << int(round(math.log2(max(256, round(win_ms * sr / 1000.0)))))
+    n_fft_base = 1 << int(round(math.log2(max(256, round(win_ms * sr / 1000.0)))))
+    min_nfft_lag = 1 << int(math.ceil(math.log2(max(256, int(math.ceil(2.5 * max_delay_ms * sr / 1000.0))))))
+    n_fft = max(n_fft_base, min_nfft_lag)
     hop = max(64, int(round(hop_ms * sr / 1000.0)))
     hop_s = hop / float(sr)
 
@@ -704,7 +880,7 @@ def static_gcc_phat_baseline(
     ref_audio: np.ndarray,
     tgt_audio: np.ndarray,
     sr: int,
-    max_delay_ms: float = 25.0,
+    max_delay_ms: float = 55.0,
     f_lo: float = 150.0,
     f_hi: float = 4500.0,
 ) -> tuple[np.ndarray, float, int]:
@@ -722,8 +898,18 @@ def static_gcc_phat_baseline(
     else:
         ref_w, tgt_w = ref, tgt
 
+    coarse_shift_s = 0.0
+    fine_max_d = max_delay_ms
+    if max_delay_ms > 15.0:
+        k_c, psr_c = _estimate_coarse_lag_samples(ref_w, tgt_w, sr_work, max_delay_ms, f_lo, f_hi)
+        if psr_c >= 5.5:
+            if abs(k_c) * 1000.0 / float(sr_work) > 10.0:
+                tgt_w = _shift_integer_samples(tgt_w, k_c)
+                coarse_shift_s = k_c / float(sr_work)
+            fine_max_d = min(max_delay_ms, 25.0)
+
     C, lag_s, w, _, _ = _compute_gcc_cost_volume(
-        ref_w, tgt_w, sr_work, max_delay_ms=max_delay_ms, f_lo=f_lo, f_hi=f_hi, win_ms=64.0, hop_ms=16.0, upsample_lag=2
+        ref_w, tgt_w, sr_work, max_delay_ms=fine_max_d, f_lo=f_lo, f_hi=f_hi, win_ms=64.0, hop_ms=16.0, upsample_lag=2
     )
     if float(np.sum(w)) < 1e-6:
         w = np.ones_like(w)
@@ -740,7 +926,7 @@ def static_gcc_phat_baseline(
         denom = cm - 2.0 * val + cp
         if denom < -1e-12:
             frac = float(np.clip(0.5 * (cm - cp) / denom, -0.5, 0.5))
-    tau_s = float(lag_s[k] + frac * (lag_s[1] - lag_s[0]))
+    tau_s = float(coarse_shift_s + lag_s[k] + frac * (lag_s[1] - lag_s[0]))
     aligned = pol * resample_variable_delay(tgt, np.full(n, tau_s * sr, dtype=np.float64))
     return aligned, tau_s * 1000.0, pol
 
@@ -781,7 +967,7 @@ def align_pair(
         sr_work = sr
         up_lag = 2
     elif mode == "static":
-        max_d = 30.0 if max_delay_ms is None else float(max_delay_ms)
+        max_d = 55.0 if max_delay_ms is None else float(max_delay_ms)
         f_lo, f_hi = 120.0, min(5500.0, sr * 0.44)
         win_ms, hop_ms = 64.0, 16.0
         max_vel = 0.5
@@ -792,7 +978,7 @@ def align_pair(
         sr_work = 16000 if sr > 20000 else sr
         up_lag = 2
     else:
-        max_d = 25.0 if max_delay_ms is None else float(max_delay_ms)
+        max_d = 55.0 if max_delay_ms is None else float(max_delay_ms)
         f_lo, f_hi = 150.0, min(4500.0, sr * 0.44)
         win_ms, hop_ms = 64.0, 16.0
         max_vel = 8.0
@@ -812,11 +998,25 @@ def align_pair(
     else:
         ref_w, tgt_w = ref, tgt
 
+    # Stage 1b: Coarse-to-fine linear-padded pre-centering for large lags (>10 ms, e.g. wireless headsets / ICSI)
+    tgt_w_orig = tgt_w
+    coarse_shift_s = 0.0
+    fine_max_d = max_d
+    if mode != "azimuth" and max_d > 15.0:
+        k_c, psr_c = _estimate_coarse_lag_samples(
+            ref_w, tgt_w_orig, sr_work, max_d, f_lo, f_hi, external_weights=external_weights
+        )
+        if psr_c >= 5.5:
+            if abs(k_c) * 1000.0 / float(sr_work) > 10.0:
+                tgt_w = _shift_integer_samples(tgt_w_orig, k_c)
+                coarse_shift_s = k_c / float(sr_work)
+            fine_max_d = min(max_d, 25.0)
+
     C, lag_s, w, times_s, hop_s = _compute_gcc_cost_volume(
         ref_w,
         tgt_w,
         sr_work,
-        max_delay_ms=max_d,
+        max_delay_ms=fine_max_d,
         f_lo=f_lo,
         f_hi=f_hi,
         win_ms=win_ms,
@@ -848,7 +1048,7 @@ def align_pair(
                 denom = cm - 2.0 * val + cp
                 if denom < -1e-12:
                     frac = float(np.clip(0.5 * (cm - cp) / denom, -0.5, 0.5))
-            tau_const = float(lag_s[k] + frac * (lag_s[1] - lag_s[0]))
+            tau_const = float(coarse_shift_s + lag_s[k] + frac * (lag_s[1] - lag_s[0]))
         tau_smooth_s = np.full(times_s.size, tau_const, dtype=np.float64)
         w_obs = w_use
     else:
@@ -858,16 +1058,41 @@ def align_pair(
         if float(np.sum(w_obs)) < 1e-6:
             tau_smooth_s = np.zeros_like(tau_obs_s)
         else:
-            tau_smooth_s = _solve_whittaker_spline(tau_obs_s, w_obs, lam2=lam2, lam1=0.04)
+            tau_smooth_s = _solve_whittaker_spline(tau_obs_s, w_obs, lam2=lam2, lam1=0.04) + coarse_shift_s
 
     # Interpolate smooth frame delay trajectory to exact sample grid
     sample_t = np.arange(n, dtype=np.float64) / float(sr)
     tau_per_sample_s = np.interp(sample_t, times_s, tau_smooth_s)
     tgt_time = float(pol) * resample_variable_delay(tgt, tau_per_sample_s * float(sr))
 
+    # Stage 3b: Coherent-lock identity guard (prevents warble / random polarity flips on uncorrelated signals)
+    if external_weights is None:
+        if sr_work == sr:
+            lock_tgt = tgt_time
+        else:
+            lock_tgt = float(pol) * resample_variable_delay(
+                tgt_w_orig,
+                np.interp(np.arange(ref_w.size, dtype=np.float64) / float(sr_work), times_s, tau_smooth_s) * float(sr_work),
+            )
+        locked, _, _ = _check_coherent_lock(ref_w, lock_tgt, sr_work, f_lo, f_hi)
+    else:
+        locked = True
+
     # Stage 4: Unit-magnitude coherence-weighted allpass spectral phase alignment (time-varying in dynamic mode!)
     phase_drift_deg = 0.0
-    if spectral_phase and phase_strength > 0.0:
+    if not locked:
+        pol = 1
+        tau_smooth_s = np.zeros_like(tau_smooth_s)
+        w_obs = np.zeros_like(w_obs)
+        tgt_time = tgt.copy()
+        n_taps = 1025 if sr <= 24000 else 2049
+        allpass_fir = np.zeros(n_taps, dtype=np.float64)
+        allpass_fir[n_taps // 2] = 1.0
+        phase_freqs = rfftfreq(2048 if sr <= 24000 else 4096, 1.0 / sr)
+        phase_corr_deg = np.zeros_like(phase_freqs)
+        coh = np.zeros_like(phase_freqs)
+        aligned_target = tgt_time
+    elif spectral_phase and phase_strength > 0.0:
         if dynamic_phase and mode == "dynamic":
             aligned_target, allpass_fir, phase_freqs, phase_corr_deg, coh, phase_drift_deg = (
                 apply_dynamic_allpass_phase(

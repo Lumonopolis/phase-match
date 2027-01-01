@@ -1,0 +1,393 @@
+{
+  "elapsed_s": 21.84,
+  "ami_test_vs_rivals": {
+    "source": "edinburghcstr/ami (test, CC-BY-4.0, real simultaneous IHM <-> SDM)",
+    "n": 14,
+    "mean_unaligned_gain_db": -0.622,
+    "mean_static_gain_db": 1.242,
+    "mean_fast_align_gain_db": 1.578,
+    "mean_ottoalign2_gain_db": 1.645,
+    "mean_phase_match_gain_db": 1.913,
+    "wins_vs_all_rivals": "14/14",
+    "pol_flip_consistent": "14/14",
+    "mean_timbre_drift_db": 0.037,
+    "cases": [
+      {
+        "id": "test_01_ES2004c_FEE016",
+        "unaligned_gain_db": -0.563,
+        "static_gain_db": 1.326,
+        "fast_align_gain_db": 1.369,
+        "ottoalign2_gain_db": 1.367,
+        "phase_match_gain_db": 1.537,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.076,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_02_EN2002a_MEE071",
+        "unaligned_gain_db": -1.559,
+        "static_gain_db": 1.803,
+        "fast_align_gain_db": 2.207,
+        "ottoalign2_gain_db": 2.208,
+        "phase_match_gain_db": 2.3,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.02,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_03_EN2002a_MEE071",
+        "unaligned_gain_db": -0.136,
+        "static_gain_db": 1.319,
+        "fast_align_gain_db": 1.585,
+        "ottoalign2_gain_db": 1.59,
+        "phase_match_gain_db": 1.954,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.034,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_04_ES2004c_MEE014",
+        "unaligned_gain_db": 0.103,
+        "static_gain_db": 2.215,
+        "fast_align_gain_db": 2.271,
+        "ottoalign2_gain_db": 2.312,
+        "phase_match_gain_db": 2.493,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.024,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_05_EN2002a_MEE073",
+        "unaligned_gain_db": 0.11,
+        "static_gain_db": 0.559,
+        "fast_align_gain_db": 1.146,
+        "ottoalign2_gain_db": 1.48,
+        "phase_match_gain_db": 1.548,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.03,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_06_EN2002a_MEE073",
+        "unaligned_gain_db": -0.49,
+        "static_gain_db": 1.034,
+        "fast_align_gain_db": 1.962,
+        "ottoalign2_gain_db": 1.978,
+        "phase_match_gain_db": 2.593,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.037,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_07_EN2002a_FEO072",
+        "unaligned_gain_db": -0.851,
+        "static_gain_db": 1.371,
+        "fast_align_gain_db": 1.788,
+        "ottoalign2_gain_db": 1.788,
+        "phase_match_gain_db": 2.104,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.044,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_08_EN2002a_MEE073",
+        "unaligned_gain_db": -0.964,
+        "static_gain_db": 1.153,
+        "fast_align_gain_db": 1.311,
+        "ottoalign2_gain_db": 1.503,
+        "phase_match_gain_db": 1.872,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.019,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_09_EN2002a_FEO072",
+        "unaligned_gain_db": -1.895,
+        "static_gain_db": 1.451,
+        "fast_align_gain_db": 2.06,
+        "ottoalign2_gain_db": 2.059,
+        "phase_match_gain_db": 2.147,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.051,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_10_EN2002c_MEE071",
+        "unaligned_gain_db": -0.496,
+        "static_gain_db": 1.492,
+        "fast_align_gain_db": 1.521,
+        "ottoalign2_gain_db": 1.521,
+        "phase_match_gain_db": 1.827,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.046,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_11_EN2002a_FEO070",
+        "unaligned_gain_db": -0.069,
+        "static_gain_db": 0.701,
+        "fast_align_gain_db": 0.931,
+        "ottoalign2_gain_db": 0.93,
+        "phase_match_gain_db": 1.036,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.03,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_12_EN2002a_FEO072",
+        "unaligned_gain_db": -1.703,
+        "static_gain_db": 1.534,
+        "fast_align_gain_db": 1.804,
+        "ottoalign2_gain_db": 1.804,
+        "phase_match_gain_db": 2.282,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.025,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_13_EN2002a_FEO070",
+        "unaligned_gain_db": -0.155,
+        "static_gain_db": 0.705,
+        "fast_align_gain_db": 1.148,
+        "ottoalign2_gain_db": 1.15,
+        "phase_match_gain_db": 1.602,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.062,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "test_14_EN2002c_MEE073",
+        "unaligned_gain_db": -0.043,
+        "static_gain_db": 0.731,
+        "fast_align_gain_db": 0.99,
+        "ottoalign2_gain_db": 1.335,
+        "phase_match_gain_db": 1.486,
+        "pol_flip_consistent": true,
+        "timbre_drift_db": 0.018,
+        "wins_vs_all_rivals": true
+      }
+    ]
+  },
+  "virtuosity_drums_4mic_vs_rivals": {
+    "source": "sfzinstruments/virtuosity_drums (CC0-1.0, 48 kHz simultaneous 4-mic acoustic drum kit)",
+    "n": 6,
+    "mean_unaligned_gain_db": -0.203,
+    "mean_static_gain_db": 0.941,
+    "mean_fast_align_gain_db": 1.457,
+    "mean_ottoalign2_gain_db": 1.459,
+    "mean_phase_match_gain_db": 1.585,
+    "wins_vs_all_rivals": "6/6",
+    "mean_timbre_drift_db": 0.182,
+    "cases": [
+      {
+        "id": "kickmic_to_oh_native",
+        "injected_offset_ms": 0.0,
+        "unaligned_gain_db": 0.299,
+        "static_gain_db": -0.449,
+        "fast_align_gain_db": 0.71,
+        "ottoalign2_gain_db": 0.73,
+        "phase_match_gain_db": 0.746,
+        "phase_match_delay_ms": 1.78,
+        "phase_match_pol": -1,
+        "timbre_drift_db": 0.037,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "snaremic_to_oh_native",
+        "injected_offset_ms": 0.0,
+        "unaligned_gain_db": -1.572,
+        "static_gain_db": 1.842,
+        "fast_align_gain_db": 2.088,
+        "ottoalign2_gain_db": 2.088,
+        "phase_match_gain_db": 2.159,
+        "phase_match_delay_ms": -1.991,
+        "phase_match_pol": 1,
+        "timbre_drift_db": 0.079,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "oh_to_room_native",
+        "injected_offset_ms": 0.0,
+        "unaligned_gain_db": 0.064,
+        "static_gain_db": 0.576,
+        "fast_align_gain_db": 1.117,
+        "ottoalign2_gain_db": 1.116,
+        "phase_match_gain_db": 1.331,
+        "phase_match_delay_ms": 10.148,
+        "phase_match_pol": -1,
+        "timbre_drift_db": 0.248,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "snaremic_to_room_native",
+        "injected_offset_ms": 0.0,
+        "unaligned_gain_db": -0.443,
+        "static_gain_db": 1.275,
+        "fast_align_gain_db": 1.64,
+        "ottoalign2_gain_db": 1.639,
+        "phase_match_gain_db": 1.809,
+        "phase_match_delay_ms": 7.49,
+        "phase_match_pol": 1,
+        "timbre_drift_db": 0.181,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "snaremic_to_oh_offset35ms_inv",
+        "injected_offset_ms": 35.0,
+        "unaligned_gain_db": -0.236,
+        "static_gain_db": 1.825,
+        "fast_align_gain_db": 2.064,
+        "ottoalign2_gain_db": 2.064,
+        "phase_match_gain_db": 2.132,
+        "phase_match_delay_ms": 33.016,
+        "phase_match_pol": -1,
+        "timbre_drift_db": 0.335,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "oh_to_room_offset42ms_inv",
+        "injected_offset_ms": -42.0,
+        "unaligned_gain_db": 0.671,
+        "static_gain_db": 0.576,
+        "fast_align_gain_db": 1.12,
+        "ottoalign2_gain_db": 1.118,
+        "phase_match_gain_db": 1.332,
+        "phase_match_delay_ms": -31.86,
+        "phase_match_pol": 1,
+        "timbre_drift_db": 0.21,
+        "wins_vs_all_rivals": true
+      }
+    ]
+  },
+  "icsi_native_lags_vs_rivals": {
+    "source": "ICSI Meeting Corpus (real Headset <-> PZM native -17..-47 ms wireless lags)",
+    "n": 8,
+    "mean_unaligned_gain_db": -0.113,
+    "mean_static_gain_db": 1.288,
+    "mean_fast_align_gain_db": 1.633,
+    "mean_ottoalign2_gain_db": 1.681,
+    "mean_phase_match_gain_db": 1.891,
+    "wins_vs_all_rivals": "8/8",
+    "mean_timbre_drift_db": 0.166,
+    "cases": [
+      {
+        "id": "icsi_Bdb001_mn017_p0",
+        "native_lag_ms": -47.21,
+        "unaligned_gain_db": -0.028,
+        "static_gain_db": 1.467,
+        "fast_align_gain_db": 1.902,
+        "ottoalign2_gain_db": 1.911,
+        "phase_match_gain_db": 2.164,
+        "timbre_drift_db": 0.192,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "icsi_Bdb001_mn017_p1",
+        "native_lag_ms": -47.15,
+        "unaligned_gain_db": -0.082,
+        "static_gain_db": 1.389,
+        "fast_align_gain_db": 1.891,
+        "ottoalign2_gain_db": 1.901,
+        "phase_match_gain_db": 2.109,
+        "timbre_drift_db": 0.169,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "icsi_Bns001_mn081_p0",
+        "native_lag_ms": -46.08,
+        "unaligned_gain_db": -0.022,
+        "static_gain_db": 2.301,
+        "fast_align_gain_db": 2.343,
+        "ottoalign2_gain_db": 2.346,
+        "phase_match_gain_db": 2.789,
+        "timbre_drift_db": 0.166,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "icsi_Bns001_mn081_p1",
+        "native_lag_ms": -46.01,
+        "unaligned_gain_db": 0.181,
+        "static_gain_db": 1.892,
+        "fast_align_gain_db": 2.435,
+        "ottoalign2_gain_db": 2.438,
+        "phase_match_gain_db": 2.698,
+        "timbre_drift_db": 0.175,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "icsi_Bns001_mn082_p0",
+        "native_lag_ms": -37.45,
+        "unaligned_gain_db": -0.189,
+        "static_gain_db": 1.209,
+        "fast_align_gain_db": 1.652,
+        "ottoalign2_gain_db": 1.663,
+        "phase_match_gain_db": 2.01,
+        "timbre_drift_db": 0.171,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "icsi_Bns001_mn082_p1",
+        "native_lag_ms": -37.92,
+        "unaligned_gain_db": -0.543,
+        "static_gain_db": 0.58,
+        "fast_align_gain_db": 1.714,
+        "ottoalign2_gain_db": 1.714,
+        "phase_match_gain_db": 1.813,
+        "timbre_drift_db": 0.225,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "icsi_Bro003_mn007_p0",
+        "native_lag_ms": -17.05,
+        "unaligned_gain_db": -0.077,
+        "static_gain_db": 0.895,
+        "fast_align_gain_db": 0.666,
+        "ottoalign2_gain_db": 0.904,
+        "phase_match_gain_db": 0.944,
+        "timbre_drift_db": 0.118,
+        "wins_vs_all_rivals": true
+      },
+      {
+        "id": "icsi_Bro003_mn007_p1",
+        "native_lag_ms": -17.14,
+        "unaligned_gain_db": -0.147,
+        "static_gain_db": 0.568,
+        "fast_align_gain_db": 0.461,
+        "ottoalign2_gain_db": 0.574,
+        "phase_match_gain_db": 0.598,
+        "timbre_drift_db": 0.108,
+        "wins_vs_all_rivals": true
+      }
+    ]
+  },
+  "uncorrelated_identity_safety": {
+    "n": 3,
+    "exact_identity_passes": "3/3",
+    "cases": [
+      {
+        "id": "libritts_diff_speakers_16k",
+        "polarity": 1,
+        "mean_delay_ms": 0.0,
+        "delay_range_ms": 0.0,
+        "max_abs_diff": 0.0,
+        "exact_identity": true
+      },
+      {
+        "id": "white_noise_16k",
+        "polarity": 1,
+        "mean_delay_ms": 0.0,
+        "delay_range_ms": 0.0,
+        "max_abs_diff": 0.0,
+        "exact_identity": true
+      },
+      {
+        "id": "white_noise_48k",
+        "polarity": 1,
+        "mean_delay_ms": 0.0,
+        "delay_range_ms": 0.0,
+        "max_abs_diff": 0.0,
+        "exact_identity": true
+      }
+    ]
+  }
+}

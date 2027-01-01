@@ -542,3 +542,98 @@ with tempfile.TemporaryDirectory() as td:
   const resSan = alignPair(badRef, badTgt, sr16, { mode: "dynamic", dynamicPhase: true });
   for (let i = 0; i < resSan.alignedTarget.length; i++) assert.ok(Number.isFinite(resSan.alignedTarget[i]));
 });
+
+test("Large +-45 ms wireless offset & uncorrelated passthrough <1e-10 parity with Python", () => {
+  const sr = 16000;
+  const ref = makeSpeechLike(4.2, sr, 501);
+  const n = ref.length;
+  const shifts = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    shifts[i] = -(-44.0 - 1.5 * Math.sin(2 * Math.PI * 0.25 * t)) * (sr / 1000);
+  }
+  const tgtLarge = resampleVariableDelay(ref, shifts);
+  for (let i = 0; i < n; i++) tgtLarge[i] = -tgtLarge[i];
+  // Distinct F0 trajectory + independent PRNG noise -> genuinely uncorrelated second speaker
+  const uncorr = new Float64Array(n);
+  let phU = 0;
+  let su = 999 >>> 0;
+  for (let i = 0; i < n; i++) {
+    su = (su + 0x6d2b79f5) | 0;
+    let tu = Math.imul(su ^ (su >>> 15), 1 | su);
+    tu = (tu + Math.imul(tu ^ (tu >>> 7), 61 | tu)) ^ tu;
+    const rn = ((tu ^ (tu >>> 14)) >>> 0) / 4294967296 - 0.5;
+    const f0 = 218 + 34 * Math.sin(2 * Math.PI * 1.37 * (i / sr) + 1.1);
+    phU += (2 * Math.PI * f0) / sr;
+    let v = 0;
+    for (let k = 1; k <= 12; k++) v += Math.sin(k * phU + k * 1.3) / Math.pow(k, 1.05);
+    uncorr[i] = (v + rn * 0.4) * 0.08;
+  }
+
+  const wRef = encodeWav(ref, sr, 24);
+  const wLarge = encodeWav(tgtLarge, sr, 24);
+  const wUnc = encodeWav(uncorr, sr, 24);
+
+  const pyScript = `
+import base64, json, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, ${JSON.stringify(resolve(PROJECT_ROOT, "python"))})
+from phase_match import align_pair, load_wav
+
+payload = json.loads(sys.stdin.read())
+with tempfile.TemporaryDirectory() as td:
+    p = Path(td)
+    for k in ("ref", "large", "unc"):
+        (p / f"{k}.wav").write_bytes(base64.b64decode(payload[k]))
+    r, _ = load_wav(p / "ref.wav", mono=True)
+    tl, _ = load_wav(p / "large.wav", mono=True)
+    tu, _ = load_wav(p / "unc.wav", mono=True)
+    rl = align_pair(r, tl, sr=16000, mode="dynamic", spectral_phase=True)
+    ru = align_pair(r, tu, sr=16000, mode="dynamic", spectral_phase=True)
+    print(json.dumps({
+        "l_pol": rl.polarity,
+        "l_mean": rl.mean_delay_ms,
+        "l_gain": rl.metrics_after["band_sum_gain_db"],
+        "l_sample": rl.aligned_target[::41].tolist(),
+        "u_pol": ru.polarity,
+        "u_mean": ru.mean_delay_ms,
+        "u_max_diff": float(max(abs(a - b) for a, b in zip(ru.aligned_target, tu))),
+    }))
+`;
+  const py = JSON.parse(
+    execFileSync("python3", ["-c", pyScript], {
+      input: JSON.stringify({
+        ref: Buffer.from(wRef).toString("base64"),
+        large: Buffer.from(wLarge).toString("base64"),
+        unc: Buffer.from(wUnc).toString("base64"),
+      }),
+      encoding: "utf8",
+    })
+  );
+
+  const dRef = decodeWav(wRef).mono;
+  const dLarge = decodeWav(wLarge).mono;
+  const dUnc = decodeWav(wUnc).mono;
+
+  const tsL = alignPair(dRef, dLarge, sr, { mode: "dynamic", spectralPhase: true });
+  assert.equal(tsL.polarity, -1);
+  assert.equal(tsL.polarity, py.l_pol);
+  assert.ok(Math.abs(tsL.meanDelayMs + 44.0) < 0.3, `Large lag mean=${tsL.meanDelayMs}`);
+  assert.ok(Math.abs(tsL.meanDelayMs - py.l_mean) < 1e-10);
+  assert.ok(tsL.metricsAfter.bandSumGainDb > 2.4);
+  let maxDiff = 0;
+  for (let i = 0; i < py.l_sample.length; i++) {
+    maxDiff = Math.max(maxDiff, Math.abs(tsL.alignedTarget[i * 41] - py.l_sample[i]));
+  }
+  assert.ok(maxDiff < 1e-10, `Large lag Py<->TS audio diff=${maxDiff}`);
+
+  const tsU = alignPair(dRef, dUnc, sr, { mode: "dynamic", spectralPhase: true });
+  assert.equal(tsU.polarity, 1);
+  assert.equal(py.u_pol, 1);
+  assert.equal(tsU.meanDelayMs, 0);
+  assert.equal(tsU.delayRangeMs, 0);
+  let uncDiff = 0;
+  for (let i = 0; i < dUnc.length; i++) uncDiff = Math.max(uncDiff, Math.abs(tsU.alignedTarget[i] - dUnc[i]));
+  assert.equal(uncDiff, 0);
+  assert.equal(py.u_max_diff, 0);
+});

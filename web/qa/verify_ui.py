@@ -4,6 +4,7 @@ import functools
 import hashlib
 import http.server
 import json
+import os
 import struct
 import sys
 import tempfile
@@ -436,7 +437,7 @@ def main() -> None:
                  bext_chunk=make_bext_chunk(time_reference=259_200_000, description="Tape BWF"))
         server, port = start_server()
         try:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_PATH") or None)
             for name, width, height, scale in (("desktop", 1280, 900, 1), ("mobile", 390, 844, 3)):
                 mobile = name == "mobile"
                 page = browser.new_page(viewport=dict(width=width, height=height), is_mobile=mobile,

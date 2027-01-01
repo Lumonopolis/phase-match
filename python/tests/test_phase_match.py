@@ -596,3 +596,41 @@ def test_nan_inf_audio_sanitization() -> None:
     assert np.all(np.isfinite(res.aligned_sum))
     assert np.all(np.isfinite(res.delay_ms))
     assert abs(res.mean_delay_ms - 2.0) < 0.15
+
+
+def test_large_wireless_offset_and_uncorrelated_passthrough() -> None:
+    """Coarse-to-fine handles +-45 ms wireless lags out of the box; uncorrelated audio passes untouched."""
+    sr = 16000
+    ref = _make_speech_like(4.5, sr, seed=105)
+    n = ref.size
+    t = np.arange(n, dtype=np.float64) / float(sr)
+
+    for sign in (1.0, -1.0):
+        true_tau_ms = sign * (44.0 + 1.5 * np.sin(2.0 * math.pi * 0.25 * t))
+        tgt = -resample_variable_delay(ref, -true_tau_ms * sr / 1000.0)
+        sos = butter(4, 160.0, btype="highpass", fs=sr, output="sos")
+        tgt = sosfilt(sos, tgt) + np.random.default_rng(7).standard_normal(n) * 0.003
+
+        res = align_pair(ref, tgt, sr=sr, mode="dynamic", spectral_phase=True)
+        assert res.polarity == -1
+        true_at_f = np.interp(res.delay_times_s, t, true_tau_ms)
+        act = res.confidence > 0.15 * float(np.max(res.confidence) + 1e-12)
+        rmse_ms = math.sqrt(float(np.mean((res.delay_ms[act] - true_at_f[act]) ** 2)))
+        assert rmse_ms < 0.15, f"Large lag ({sign:+.0f}*44ms) RMSE too high: {rmse_ms:.4f} ms"
+        assert res.metrics_after["band_sum_gain_db"] > 2.3
+
+    # Uncorrelated speakers (distinct F0 trajectories) and white noise must stay exact identity passthrough
+    rng = np.random.default_rng(303)
+    ph2 = 2.0 * math.pi * np.cumsum(215.0 + 35.0 * np.sin(2.0 * math.pi * 1.37 * t + 1.1)) / float(sr)
+    other_voice = sum((1.0 / (k ** 1.05)) * np.sin(k * ph2 + rng.uniform(0, 6.28)) for k in range(1, 16))
+    other_voice = (other_voice + 0.15 * rng.standard_normal(n)) * 0.14
+    uncorr_pairs = [
+        (ref, other_voice),
+        (rng.standard_normal(n) * 0.1, rng.standard_normal(n) * 0.1),
+    ]
+    for r_u, t_u in uncorr_pairs:
+        res_u = align_pair(r_u, t_u, sr=sr, mode="dynamic", spectral_phase=True)
+        assert res_u.polarity == 1
+        assert res_u.mean_delay_ms == 0.0
+        assert res_u.delay_range_ms == 0.0
+        assert float(np.max(np.abs(res_u.aligned_target - t_u))) == 0.0

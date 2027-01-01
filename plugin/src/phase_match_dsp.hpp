@@ -29,7 +29,7 @@ struct CoherenceMetrics {
 
 struct AlignOptions {
     AlignMode mode = AlignMode::Dynamic;
-    double max_delay_ms = -1.0;  // <0 uses mode default (25 dynamic, 30 static, 3 azimuth)
+    double max_delay_ms = -1.0;  // <0 uses mode default (55 dynamic, 55 static, 3 azimuth)
     bool spectral_phase = true;
     bool dynamic_phase = true;
     double phase_strength = 1.0;
@@ -138,11 +138,11 @@ private:
     std::vector<double> rt_sinc_tbl_;
 
     // Real-time GCC-PHAT delay & polarity estimator state
-    size_t gcc_nfft_ = 2048;
+    size_t gcc_nfft_ = 8192;
     size_t gcc_hop_ = 512;
-    size_t gcc_up_ = 2;
-    size_t gcc_lag_nfft_ = 4096;
-    size_t gcc_bins_ = 1025;
+    size_t gcc_up_ = 1;
+    size_t gcc_lag_nfft_ = 8192;
+    size_t gcc_bins_ = 4097;
     RealFftPlan gcc_plan_;
     RealFftPlan gcc_lag_plan_;
     std::vector<double> gcc_win_;

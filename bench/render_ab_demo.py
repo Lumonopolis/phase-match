@@ -68,16 +68,14 @@ def _equal_blend(a: np.ndarray, b: np.ndarray, target_rms: float = 0.14) -> np.n
 
 
 def _make_scene2_moving_boom_lav(sr: int = 48000) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
-    """Held-out 48 kHz real English speech: actor walks 1.5 -> 9.2 -> 2.8 ms + 120 Hz 4th-order Boom HPF + polarity flip."""
-    oa = CACHE_DIR / "openair"
-    sp, _ = load_wav(oa / "adult_female_speech.wav", target_sr=sr, mono=True)
+    """Held-out 48 kHz LibriTTS-R speech (CC-BY-4.0) + openrir-ccby room IR: actor walks 1.5 -> 9.2 -> 2.8 ms + 120 Hz HPF + polarity flip."""
+    sp, _ = load_wav(CACHE_DIR / "speech" / "libritts_preset_3570.wav", target_sr=sr, mono=True)
     nz = np.where(np.abs(sp) > 0.01 * np.max(np.abs(sp)))[0]
     sp = sp[int(nz[0]) :] if nz.size > 0 else sp
-    # Use held-out second slice (12..18.5s)
-    dry = sp[int(12 * sr) : int(18.0 * sr)].copy()
+    dry = sp[: int(6.0 * sr)].copy()
     dry = _norm_rms(dry, 0.14)
 
-    ir, _ = load_wav(oa / "typing_omni.wav", target_sr=sr, mono=True)
+    ir, _ = load_wav(CACHE_DIR / "rirs" / "openrir_office_mono.wav", target_sr=sr, mono=True)
     pk = int(np.argmax(np.abs(ir)))
     ir_tail = ir[pk + int(0.005 * sr) : pk + int(0.40 * sr)]
 
@@ -143,14 +141,13 @@ def _make_scene1_real_ami(sr_out: int = 48000) -> tuple[np.ndarray, np.ndarray, 
 
 
 def _make_scene3_stereo_azimuth(sr: int = 48000) -> tuple[np.ndarray, np.ndarray, dict]:
-    """48 kHz real drums + stereo ORTF ambience degraded by drifting analog tape azimuth (-0.55 -> +0.45 ms), mono check."""
-    oa = CACHE_DIR / "openair"
-    drums, _ = load_wav(oa / "drums.wav", target_sr=sr, mono=True)
+    """48 kHz real Virtuosity Drums (CC0-1.0) + openrir-ccby stereo ambience (CC-BY-4.0) with drifting tape azimuth (-0.55 -> +0.45 ms)."""
+    drums, _ = load_wav(CACHE_DIR / "instruments" / "virtuosity_drums_oh_stereo.wav", target_sr=sr, mono=True)
     while drums.size < int(5.0 * sr):
         drums = np.concatenate([drums, drums])
     dry = _norm_rms(drums[: int(5.0 * sr)], 0.14)
 
-    ortf, _ = load_wav(oa / "stairwell_ortf.wav", target_sr=sr, mono=False)
+    ortf, _ = load_wav(CACHE_DIR / "rirs" / "openrir_office_stereo.wav", target_sr=sr, mono=False)
     pk = int(np.argmax(np.abs(ortf[:, 0])))
     ir_l = ortf[pk : pk + int(0.22 * sr), 0]
     ir_r = ortf[pk : pk + int(0.22 * sr), 1]

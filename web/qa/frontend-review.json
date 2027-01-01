@@ -295,7 +295,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": null,
-      "sha256": "fcf9806232bacf68a23c42b47e087b8a84968649298bc7ab87ff07fc704ae06a"
+      "sha256": "1136aaf74ea1617a2b1d5b2b4984f825841e3fa92e89b6ca45b6ae3d1d04d311"
     },
     "boom_sum_wav": {
       "filename": "phase-match-boom-sum-24b.wav",
@@ -305,7 +305,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": null,
-      "sha256": "9c320158bc2d316de0f560cc0dede9e64469229a408ad494d832188a7e7601fa"
+      "sha256": "6c38d1708d41d951ed0168c3e70b793e8efaae5d4b32de61201b94e8f5bb79c8"
     },
     "boom_ir_wav": {
       "filename": "phase-match-boom-phase-ir.wav",
@@ -315,13 +315,13 @@
       "bit_depth": 24,
       "duration_s": 0.043,
       "bwf_time_reference": null,
-      "sha256": "6c31d7aa56147b96e1d42688337424b77ab71f86182f8ea414f28b3bc99c79e9"
+      "sha256": "be6fe1e1436b8f490a5b422221117f5f8e6c0a3259562d8cd955111c7bec6899"
     },
     "boom_delay_json": {
       "filename": "phase-match-boom-delay.json",
       "format": "phase-match-trajectory-v1",
       "points": 322,
-      "sha256": "0868adb2dc4ad82d11bfc8c0fca4ae0d7b51401d5f078bdfc5501e2d9d944184"
+      "sha256": "f3107219a75b1a7f44c4848cb77f540319fbe69946fd572654211a582b4f1495"
     },
     "azimuth_stereo_wav": {
       "filename": "phase-match-azimuth-stereo-24b.wav",
@@ -331,7 +331,7 @@
       "bit_depth": 24,
       "duration_s": 4.5,
       "bwf_time_reference": null,
-      "sha256": "0eb57851a6e0ffff1290230e1712fbaa95cac748b1d553c64a9e50d6d93b4a4e"
+      "sha256": "8ccf8f6366b55d54b2195d6cabb6734835bc4a233698ae42268d3b90384981b0"
     },
     "custom_bwf_aligned_wav": {
       "filename": "phase-match-custom-aligned-24b.wav",
@@ -341,7 +341,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": 172800000,
-      "sha256": "a7aae8557d1ddef0f98bc839227225e5b4215ba8afb0e92c5b705e96606b00bd"
+      "sha256": "862c266abac89579f1d7259e133ced9a74f5fecd8c21b168776ab6cb583afbe4"
     },
     "custom_bwf_sum_wav": {
       "filename": "phase-match-custom-sum-24b.wav",
@@ -351,7 +351,7 @@
       "bit_depth": 24,
       "duration_s": 5.2,
       "bwf_time_reference": 172800000,
-      "sha256": "8dc637a0eab5659526a019382ae4cef5993c6b1777519f37b27b0c143ded195f"
+      "sha256": "399dee2ce2b50edb87dba25736e3f24d952214a31ebf0fd179a30bf49de95803"
     },
     "custom_bwf_ir_wav": {
       "filename": "phase-match-custom-phase-ir.wav",
@@ -361,7 +361,7 @@
       "bit_depth": 24,
       "duration_s": 0.043,
       "bwf_time_reference": null,
-      "sha256": "6c31d7aa56147b96e1d42688337424b77ab71f86182f8ea414f28b3bc99c79e9"
+      "sha256": "d7dbab7167bdb3a49f68b268c6f3093af58d583c18e861c34bdb78b8f2a02e22"
     },
     "custom_bwf_tape_stereo_wav": {
       "filename": "phase-match-custom-stereo-24b.wav",
@@ -371,7 +371,7 @@
       "bit_depth": 24,
       "duration_s": 4.5,
       "bwf_time_reference": 259200000,
-      "sha256": "b050523e1f64f8187a0d9b0bf3e6fec17fdfd3632fdb649d1045da5fc4cd2f3a"
+      "sha256": "b926cf9c3968f7f4a3348c8ed584615b5293a118f197e135c1a5d97740172f0c"
     }
   },
   "desktop": {
@@ -503,37 +503,37 @@
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "+5.76",
-        "r-gain": "+2.8",
-        "r-notch": "-3.9",
-        "r-phi": "53"
+        "r-delay": "+5.77",
+        "r-gain": "+2.7",
+        "r-notch": "-1.3",
+        "r-phi": "48"
       },
       "multimic": {
         "r-pol": "+/-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-3.5/-8.4",
+        "r-delay": "-3.3/-8.1",
         "r-gain": "+3.3",
-        "r-notch": "+3.5",
+        "r-notch": "+3.7",
         "r-phi": "49"
       },
       "tape": {
         "r-pol": "+",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-0.01",
-        "r-gain": "+2.7",
-        "r-notch": "-4.3",
+        "r-delay": "-0.17",
+        "r-gain": "+2.9",
+        "r-notch": "-4.2",
         "r-phi": "0"
       },
       "user": {
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "01:00:00",
-        "r-delay": "+5.76",
-        "r-gain": "+2.8",
-        "r-notch": "-3.9",
-        "r-phi": "53"
+        "r-delay": "+5.77",
+        "r-gain": "+2.7",
+        "r-notch": "-1.3",
+        "r-phi": "48"
       }
     },
     "presets": {
@@ -541,7 +541,7 @@
         "preset": "boom",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 53.26,
+        "dynamicPhaseDriftDeg": 48.12,
         "isMultiMic": false,
         "crosstalkRejectedPct": null,
         "mixGainBefore": null,
@@ -550,14 +550,14 @@
         "mono": false,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 431,
+        "solveMs": 170,
         "polarity": -1,
-        "meanDelayMs": 5.756,
-        "delayRangeMs": 7.682,
-        "gainBefore": 0.29,
-        "gainAfter": 2.793,
-        "notchBefore": 4.476,
-        "notchAfter": 0.568,
+        "meanDelayMs": 5.767,
+        "delayRangeMs": 7.657,
+        "gainBefore": 0.242,
+        "gainAfter": 2.745,
+        "notchBefore": 3.974,
+        "notchAfter": 2.71,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 249600,
@@ -567,26 +567,26 @@
         "preset": "multimic",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 11.95,
+        "dynamicPhaseDriftDeg": 12.97,
         "isMultiMic": true,
         "crosstalkRejectedPct": [
-          50.8,
-          48.1
+          51.8,
+          45.7
         ],
-        "mixGainBefore": -0.25,
-        "mixGainAfter": 3.262,
+        "mixGainBefore": -0.437,
+        "mixGainAfter": 3.268,
         "ab": "aligned",
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 404,
+        "solveMs": 128,
         "polarity": 1,
-        "meanDelayMs": -3.473,
-        "delayRangeMs": 3.469,
-        "gainBefore": -0.253,
-        "gainAfter": 2.888,
-        "notchBefore": 5.734,
-        "notchAfter": 0.242,
+        "meanDelayMs": -3.317,
+        "delayRangeMs": 3.379,
+        "gainBefore": -0.203,
+        "gainAfter": 2.882,
+        "notchBefore": 5.516,
+        "notchAfter": 0.208,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 86400,
@@ -605,7 +605,7 @@
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 273,
+        "solveMs": 125,
         "polarity": 1,
         "meanDelayMs": 1.925,
         "delayRangeMs": 0.297,
@@ -631,14 +631,14 @@
         "mono": true,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 242,
+        "solveMs": 107,
         "polarity": 1,
-        "meanDelayMs": -0.012,
-        "delayRangeMs": 0.981,
-        "gainBefore": -0.044,
-        "gainAfter": 2.705,
-        "notchBefore": 5.047,
-        "notchAfter": 0.73,
+        "meanDelayMs": -0.174,
+        "delayRangeMs": 0.936,
+        "gainBefore": -0.179,
+        "gainAfter": 2.923,
+        "notchBefore": 4.414,
+        "notchAfter": 0.26,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 216000,
@@ -646,9 +646,9 @@
       }
     },
     "stopped_correlation": {
-      "unaligned": 0.02766,
-      "static": 0.00212,
-      "aligned": 0.79705
+      "unaligned": 0.0062,
+      "static": 0.0346,
+      "aligned": 0.8197
     },
     "screenshots": [
       "docs/assets/studio-desktop-boom.png",
@@ -786,37 +786,37 @@
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "+5.76",
-        "r-gain": "+2.8",
-        "r-notch": "-3.9",
-        "r-phi": "53"
+        "r-delay": "+5.77",
+        "r-gain": "+2.7",
+        "r-notch": "-1.3",
+        "r-phi": "48"
       },
       "multimic": {
         "r-pol": "+/-",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-3.5/-8.4",
+        "r-delay": "-3.3/-8.1",
         "r-gain": "+3.3",
-        "r-notch": "+3.5",
+        "r-notch": "+3.7",
         "r-phi": "49"
       },
       "tape": {
         "r-pol": "+",
         "r-time": "0:00.0",
         "r-tc": "",
-        "r-delay": "-0.01",
-        "r-gain": "+2.7",
-        "r-notch": "-4.3",
+        "r-delay": "-0.17",
+        "r-gain": "+2.9",
+        "r-notch": "-4.2",
         "r-phi": "0"
       },
       "user": {
         "r-pol": "-",
         "r-time": "0:00.0",
         "r-tc": "01:00:00",
-        "r-delay": "+5.76",
-        "r-gain": "+2.8",
-        "r-notch": "-3.9",
-        "r-phi": "53"
+        "r-delay": "+5.77",
+        "r-gain": "+2.7",
+        "r-notch": "-1.3",
+        "r-phi": "48"
       }
     },
     "presets": {
@@ -824,7 +824,7 @@
         "preset": "boom",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 53.26,
+        "dynamicPhaseDriftDeg": 48.12,
         "isMultiMic": false,
         "crosstalkRejectedPct": null,
         "mixGainBefore": null,
@@ -833,14 +833,14 @@
         "mono": false,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 285,
+        "solveMs": 197,
         "polarity": -1,
-        "meanDelayMs": 5.756,
-        "delayRangeMs": 7.682,
-        "gainBefore": 0.29,
-        "gainAfter": 2.793,
-        "notchBefore": 4.476,
-        "notchAfter": 0.568,
+        "meanDelayMs": 5.767,
+        "delayRangeMs": 7.657,
+        "gainBefore": 0.242,
+        "gainAfter": 2.745,
+        "notchBefore": 3.974,
+        "notchAfter": 2.71,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 249600,
@@ -850,26 +850,26 @@
         "preset": "multimic",
         "mode": "dynamic",
         "dynamicPhase": true,
-        "dynamicPhaseDriftDeg": 11.95,
+        "dynamicPhaseDriftDeg": 12.97,
         "isMultiMic": true,
         "crosstalkRejectedPct": [
-          50.8,
-          48.1
+          51.8,
+          45.7
         ],
-        "mixGainBefore": -0.25,
-        "mixGainAfter": 3.262,
+        "mixGainBefore": -0.437,
+        "mixGainAfter": 3.268,
         "ab": "aligned",
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 218,
+        "solveMs": 154,
         "polarity": 1,
-        "meanDelayMs": -3.473,
-        "delayRangeMs": 3.469,
-        "gainBefore": -0.253,
-        "gainAfter": 2.888,
-        "notchBefore": 5.734,
-        "notchAfter": 0.242,
+        "meanDelayMs": -3.317,
+        "delayRangeMs": 3.379,
+        "gainBefore": -0.203,
+        "gainAfter": 2.882,
+        "notchBefore": 5.516,
+        "notchAfter": 0.208,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 86400,
@@ -888,7 +888,7 @@
         "mono": false,
         "sr": 16000,
         "bwfTimeReference": null,
-        "solveMs": 127,
+        "solveMs": 110,
         "polarity": 1,
         "meanDelayMs": 1.925,
         "delayRangeMs": 0.297,
@@ -914,14 +914,14 @@
         "mono": true,
         "sr": 48000,
         "bwfTimeReference": null,
-        "solveMs": 187,
+        "solveMs": 108,
         "polarity": 1,
-        "meanDelayMs": -0.012,
-        "delayRangeMs": 0.981,
-        "gainBefore": -0.044,
-        "gainAfter": 2.705,
-        "notchBefore": 5.047,
-        "notchAfter": 0.73,
+        "meanDelayMs": -0.174,
+        "delayRangeMs": 0.936,
+        "gainBefore": -0.179,
+        "gainAfter": 2.923,
+        "notchBefore": 4.414,
+        "notchAfter": 0.26,
         "phaseStrength": 1,
         "blend": 0.5,
         "samples": 216000,
@@ -929,33 +929,14 @@
       }
     },
     "stopped_correlation": {
-      "unaligned": 0.02766,
-      "static": 0.00212,
-      "aligned": 0.79705
+      "unaligned": 0.0062,
+      "static": 0.0346,
+      "aligned": 0.8197
     },
     "screenshots": [
       "docs/assets/studio-mobile-first.png"
     ],
     "errors": [],
     "device_scale_factor": 3
-  },
-  "visual_review": {
-    "desktop": "The needle crosses the silver arc cleanly. During playback the orange pilot, pause glyph and playhead appear together. Tape has a band label under the scale and a STEREO output. The delay grid runs from 0 to +10 ms in 2 ms steps for Boom. Both lever positions stay engraved. The larger MONITOR lettering separates playback from the setup controls. The tape band is printed on a second line inside the dial.",
-    "mobile": "The meter, MONITOR, PLAY and SOURCE fit above the fold. Both polarity flags and the two signed delays remain distinct from GAIN. BWF time appears below the two drum rows. The dual-lav plot has separate solid and dashed traces on a 2.5 ms grid.",
-    "corrections": [
-      "Sized the drum slots to separate the two-lav delay from GAIN.",
-      "Kept file errors in view on the nameplate while scrolled to LOAD. Cleared the previous notification on preset selection.",
-      "Clipped moving digits inside individual slots and sampled the live delay five times per second.",
-      "Reserved the counter widths across sources and confirmed tape drift uses three drums.",
-      "Matched axis labels to grid lines and replaced small Greek symbols with engraved words."
-    ],
-    "additional_checks": [
-      "WebKit 390×844 at 3× with touch, Multi-Mic and tape playback, MONITOR switching and invalid mono tape upload.",
-      "Compared nine filenames and SHA-256 digests with the previous build. Compared both monitor channels on three detents for all four presets.",
-      "Tested 25 viewport widths between 320 and 1440 px for horizontal overflow and intersections between control boundaries."
-    ],
-    "limitations": [
-      "Emulation does not check physical iPhone touch response or speaker output."
-    ]
   }
 }

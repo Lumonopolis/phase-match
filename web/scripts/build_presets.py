@@ -54,23 +54,25 @@ def _time_varying_allpass(x: np.ndarray, sr: int, f_start: float = 280.0, f_end:
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    oa = CACHE_DIR / "openair"
-
-    # 1. Preset "ami": Real held-out AMI simultaneous close (IHM) + distant array (SDM)
+    sp_dir = CACHE_DIR / "speech"
+    rir_dir = CACHE_DIR / "rirs"
+    inst_dir = CACHE_DIR / "instruments"
     ami_dir = CACHE_DIR / "ami" / "test"
+
+    # 1. Preset "ami": Real held-out AMI simultaneous close (IHM) + distant array (SDM) (CC-BY-4.0)
     ihm, sr_ami = load_wav(ami_dir / "test_09_EN2002a_FEO072_ihm.wav", mono=True)
     sdm, _ = load_wav(ami_dir / "test_09_EN2002a_FEO072_sdm.wav", mono=True)
     n_ami = min(ihm.size, sdm.size, int(5.2 * sr_ami))
     save_wav(OUT_DIR / "ami-ref.wav", _norm(ihm[:n_ami], 0.14), sample_rate=sr_ami, bit_depth=16)
     save_wav(OUT_DIR / "ami-tgt.wav", _norm(sdm[:n_ami], 0.14), sample_rate=sr_ami, bit_depth=16)
 
-    # 2. Preset "boom": Real held-out 48 kHz English speech with moving Boom+Lav walk + head-turn allpass sweep + 120 Hz HPF + polarity flip
+    # 2. Preset "boom": Held-out LibriTTS-R speech (CC-BY-4.0) + openrir-ccby measured room IR (CC-BY-4.0), exact 5.2 s @ 48 kHz
     sr = 48000
-    sp, _ = load_wav(oa / "adult_female_speech.wav", target_sr=sr, mono=True)
+    sp, _ = load_wav(sp_dir / "libritts_preset_3570.wav", target_sr=sr, mono=True)
     sp = _trim_active(sp, sr)
-    dry = _norm(sp[int(12 * sr) : int(17.2 * sr)].copy(), 0.14)
+    dry = _norm(sp[: int(5.2 * sr)].copy(), 0.14)
 
-    ir, _ = load_wav(oa / "typing_omni.wav", target_sr=sr, mono=True)
+    ir, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=sr, mono=True)
     pk = int(np.argmax(np.abs(ir)))
     ir_tail = ir[pk + int(0.005 * sr) : pk + int(0.40 * sr)]
 
@@ -92,13 +94,14 @@ def main() -> None:
     save_wav(OUT_DIR / "boom-ref.wav", _norm(lav, 0.14), sample_rate=sr, bit_depth=16)
     save_wav(OUT_DIR / "boom-tgt.wav", _norm(boom, 0.14), sample_rate=sr, bit_depth=16)
 
-    # 3. Preset "multimic": Real held-out 16 kHz 2-actor scene (1 Boom + 2 Actor Lavs with -9.5 dB crosstalk & polarity flip)
+    # 3. Preset "multimic": Held-out 16 kHz 2-actor scene (LibriTTS-R + AMI, CC-BY-4.0) with -9.5 dB crosstalk & polarity flip
     sr_mm = 16000
-    sp1_mm, _ = load_wav(oa / "adult_female_speech.wav", target_sr=sr_mm, mono=True)
+    sp1_mm, _ = load_wav(sp_dir / "libritts_preset_3570.wav", target_sr=sr_mm, mono=True)
     sp2_mm, _ = load_wav(ami_dir / "test_04_ES2004c_MEE014_ihm.wav", target_sr=sr_mm, mono=True)
     sp1_mm = _trim_active(sp1_mm, sr_mm)
     n_mm = int(5.4 * sr_mm)
-    a1 = _norm(sp1_mm[:n_mm].copy(), 0.14)
+    off_mm = min(int(21.40 * sr_mm), max(0, sp1_mm.size - n_mm))
+    a1 = _norm(sp1_mm[off_mm : off_mm + n_mm].copy(), 0.14)
     a2 = _norm(sp2_mm[:n_mm].copy(), 0.14)
     t_mm = np.arange(n_mm, dtype=np.float64) / float(sr_mm)
     s1 = a1 * np.clip(1.0 - (t_mm - 2.65) / 0.30, 0.0, 1.0)
@@ -119,15 +122,15 @@ def main() -> None:
     save_wav(OUT_DIR / "multimic-lav1.wav", _norm(mm_l1, 0.14), sample_rate=sr_mm, bit_depth=16)
     save_wav(OUT_DIR / "multimic-lav2.wav", _norm(mm_l2, 0.14), sample_rate=sr_mm, bit_depth=16)
 
-    # 4. Preset "azimuth": Real held-out 48 kHz drums stereo ORTF mix with drifting analog tape azimuth (-0.55 -> +0.45 ms)
-    drums, _ = load_wav(oa / "drums.wav", target_sr=sr, mono=True)
+    # 4. Preset "azimuth": Real 48 kHz Virtuosity Drums (CC0-1.0) + openrir-ccby stereo room IR (CC-BY-4.0) with tape azimuth drift
+    drums, _ = load_wav(inst_dir / "virtuosity_drums_oh_stereo.wav", target_sr=sr, mono=True)
     while drums.size < int(4.5 * sr):
         drums = np.concatenate([drums, drums])
     dry_d = _norm(drums[: int(4.5 * sr)], 0.14)
-    ortf, _ = load_wav(oa / "stairwell_ortf.wav", target_sr=sr, mono=False)
-    pk_o = int(np.argmax(np.abs(ortf[:, 0])))
-    ir_l = ortf[pk_o : pk_o + int(0.22 * sr), 0]
-    ir_r = ortf[pk_o : pk_o + int(0.22 * sr), 1]
+    st_ir, _ = load_wav(rir_dir / "openrir_office_stereo.wav", target_sr=sr, mono=False)
+    pk_o = int(np.argmax(np.abs(st_ir[:, 0])))
+    ir_l = st_ir[pk_o : pk_o + int(0.22 * sr), 0]
+    ir_r = st_ir[pk_o : pk_o + int(0.22 * sr), 1]
     rev_l = fftconvolve(dry_d, ir_l, mode="full")[: dry_d.size]
     rev_r = fftconvolve(dry_d, ir_r, mode="full")[: dry_d.size]
     sc_r = (0.14 * 10.0 ** (-8.5 / 20.0)) / (math.sqrt(float(np.mean(rev_l ** 2))) + 1e-18)

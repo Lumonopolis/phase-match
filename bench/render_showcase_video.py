@@ -120,15 +120,19 @@ def _crossfade_switch(raw_sig: np.ndarray, aligned_sig: np.ndarray, switch_idx: 
 
 
 def build_scenes_and_audio(tmp_dir: Path) -> tuple[np.ndarray, dict]:
-    """Build the original scene mixes and place them on the studio timeline."""
-    oa = CACHE_DIR / "openair"
+    """Build clean CC-BY-4.0 / CC0-1.0 scene mixes and place them on the studio timeline."""
+    sp_dir = CACHE_DIR / "speech"
+    rir_dir = CACHE_DIR / "rirs"
+    inst_dir = CACHE_DIR / "instruments"
     ami_test = CACHE_DIR / "ami" / "test"
 
     # --- Cut 1: Moving Boom + Lav + Head-Turn Phase Sweep (mid-sentence switch at 5.2 s) ---
-    sp, _ = load_wav(oa / "adult_female_speech.wav", target_sr=SR, mono=True)
+    sp, _ = load_wav(sp_dir / "libritts_preset_3570.wav", target_sr=SR, mono=True)
     sp = _trim_active(sp, SR)
-    dry1 = _norm_rms(sp[int(11.5 * SR) : int(23.0 * SR)].copy(), 0.14)
-    ir, _ = load_wav(oa / "typing_omni.wav", target_sr=SR, mono=True)
+    while sp.size < int(11.5 * SR):
+        sp = np.concatenate([sp, sp])
+    dry1 = _norm_rms(sp[: int(11.5 * SR)].copy(), 0.14)
+    ir, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=SR, mono=True)
     pk = int(np.argmax(np.abs(ir)))
     ir_tail = ir[pk + int(0.005 * SR) : pk + int(0.35 * SR)]
     n1 = dry1.size
@@ -155,7 +159,8 @@ def build_scenes_and_audio(tmp_dir: Path) -> tuple[np.ndarray, dict]:
     sp2, _ = load_wav(ami_test / "test_04_ES2004c_MEE014_ihm.wav", target_sr=SR, mono=True)
     dur2 = 5.4
     n2 = int(dur2 * SR)
-    a1_src = _norm_rms(sp[:n2].copy(), 0.14)
+    off2 = min(int(21.40 * SR), max(0, sp.size - n2))
+    a1_src = _norm_rms(sp[off2 : off2 + n2].copy(), 0.14)
     a2_src = _norm_rms(sp2[:n2].copy(), 0.14)
     t2 = np.arange(n2, dtype=np.float64) / float(SR)
     g1 = np.clip(1.0 - (t2 - 2.65) / 0.30, 0.0, 1.0)
@@ -182,11 +187,11 @@ def build_scenes_and_audio(tmp_dir: Path) -> tuple[np.ndarray, dict]:
     save_wav(tmp_dir / "c2_lav2.wav", lav2_c2, sample_rate=SR, bit_depth=16)
 
     # --- Cut 3: Drifting 48 kHz Stereo Tape Drums Mono Check ---
-    drums, _ = load_wav(oa / "drums.wav", target_sr=SR, mono=True)
+    drums, _ = load_wav(inst_dir / "virtuosity_drums_oh_stereo.wav", target_sr=SR, mono=True)
     while drums.size < int(10.0 * SR):
         drums = np.concatenate([drums, drums])
     dry3 = _norm_rms(drums[: int(10.0 * SR)], 0.14)
-    ortf, _ = load_wav(oa / "stairwell_ortf.wav", target_sr=SR, mono=False)
+    ortf, _ = load_wav(rir_dir / "openrir_office_stereo.wav", target_sr=SR, mono=False)
     pk3 = int(np.argmax(np.abs(ortf[:, 0])))
     ir_l = ortf[pk3 : pk3 + int(0.22 * SR), 0]
     ir_r = ortf[pk3 : pk3 + int(0.22 * SR), 1]

@@ -185,6 +185,84 @@ static int test_online_aligner_latency_and_tracking() {
             return 1;
         }
     }
+
+    // 4. Real-time Large 26 ms 48 kHz Boom+Lav offset (tests 4096-pt GCC-PHAT no longer clamping at 21.3 ms!)
+    {
+        int sr = 48000;
+        auto ref = make_speech_like(4.0, sr, 909);
+        size_t n = ref.size();
+        std::vector<double> sh(n, -26.0 * sr / 1000.0);
+        auto tgt = resample_variable_delay(ref, sh);
+        for (double& v : tgt) v = -v;
+
+        OnlinePhaseAligner al;
+        al.prepare(sr);
+        PluginParams p;
+        p.mode = 0.0;
+        p.max_delay_ms = 30.0;
+        p.dynamic_phase = 1.0;
+        p.phase_strength = 1.0;
+
+        std::vector<double> ro(n), to(n);
+        for (size_t pos = 0; pos < n; pos += 256) {
+            size_t blk = std::min<size_t>(256, n - pos);
+            al.process_block(ref.data() + pos, tgt.data() + pos, ro.data() + pos, to.data() + pos, blk, p);
+        }
+        size_t s0 = static_cast<size_t>(1.2 * sr);
+        auto ma = compute_coherence_metrics(
+            std::vector<double>(ro.begin() + static_cast<std::ptrdiff_t>(s0), ro.end()),
+            std::vector<double>(to.begin() + static_cast<std::ptrdiff_t>(s0), to.end()), sr);
+        auto telem = al.read_telemetry();
+        std::printf("OnlinePhaseAligner 26ms@48k: pol=%d | delay=%.2fms | gain=%.2f dB (PASS)\n",
+                    telem.polarity, telem.delay_ms, ma.band_sum_gain_db);
+        if (telem.polarity != -1 || std::abs(telem.delay_ms - 26.0) > 0.35 || ma.band_sum_gain_db < 2.2) {
+            std::fprintf(stderr, "FAIL: OnlinePhaseAligner 26ms@48k lock failed (pol=%d d=%.2f gain=%.2f)\n",
+                         telem.polarity, telem.delay_ms, ma.band_sum_gain_db);
+            return 1;
+        }
+    }
+
+    // 5. Offline C++ align_pair +-45 ms large offset & uncorrelated identity passthrough
+    {
+        int sr = 16000;
+        auto ref = make_speech_like(4.0, sr, 111);
+        size_t n = ref.size();
+        std::vector<double> unc(n, 0.0);
+        double ph_u = 0.0;
+        uint32_t su = 777u;
+        for (size_t i = 0; i < n; ++i) {
+            su = su * 1664525u + 1013904223u;
+            double rn = static_cast<double>(su) / 2147483648.0 - 1.0;
+            double t = static_cast<double>(i) / sr;
+            double f0 = 218.0 + 34.0 * std::sin(kTwoPi * 1.37 * t + 1.1);
+            ph_u += kTwoPi * f0 / sr;
+            double v = 0.0;
+            for (int k = 1; k <= 12; ++k) v += std::sin(k * ph_u + k * 1.3) / std::pow(k, 1.05);
+            unc[i] = (v + 0.3 * rn) * 0.08;
+        }
+        std::vector<double> sh(n, 44.0 * sr / 1000.0);  // -44 ms lag
+        auto tgt = resample_variable_delay(ref, sh);
+        for (double& v : tgt) v = -v;
+
+        AlignOptions opts;
+        opts.mode = AlignMode::Dynamic;
+        auto rl = align_pair(ref, tgt, sr, opts);
+        if (rl.polarity != -1 || std::abs(rl.mean_delay_ms + 44.0) > 0.3 || rl.metrics_after.band_sum_gain_db < 2.4) {
+            std::fprintf(stderr, "FAIL: C++ offline -44ms lock failed (pol=%d d=%.2f gain=%.2f)\n",
+                         rl.polarity, rl.mean_delay_ms, rl.metrics_after.band_sum_gain_db);
+            return 1;
+        }
+        auto ru = align_pair(ref, unc, sr, opts);
+        double max_d = 0.0;
+        for (size_t i = 0; i < n; ++i) max_d = std::max(max_d, std::abs(ru.aligned_target[i] - unc[i]));
+        if (ru.polarity != 1 || ru.mean_delay_ms != 0.0 || max_d != 0.0) {
+            std::fprintf(stderr, "FAIL: C++ offline uncorrelated passthrough failed (pol=%d d=%.3f max_d=%.3e)\n",
+                         ru.polarity, ru.mean_delay_ms, max_d);
+            return 1;
+        }
+        std::printf("C++ Offline -44ms & Uncorrelated Passthrough: pol=%d d=%.2fms gain=%.2fdB | unc_diff=%.1e (PASS)\n",
+                    rl.polarity, rl.mean_delay_ms, rl.metrics_after.band_sum_gain_db, max_d);
+    }
     return 0;
 }
 

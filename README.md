@@ -68,16 +68,18 @@ Copy the built plugin into your DAW folder (`~/Library/Audio/Plug-Ins/{CLAP,VST3
 
 ## Benchmarks (held-out audio)
 
-Real close + distant meeting recordings (AMI), plus real recordings with simulated motion, tape drift, and multi-actor bleed:
+Real multi-mic recordings (AMI close + distant meetings, ICSI native wireless-lag meetings, and 4-mic Virtuosity Drums) alongside real speech and instruments with simulated motion, tape drift, and multi-actor bleed:
 
-| Track | Static / Naive Baseline | **`phase-match`** | Gain |
+| Track | Static / Strongest Rival | **`phase-match`** | Gain |
 | --- | ---: | ---: | --- |
-| Real AMI close + distant meetings (`n=14`) | `+1.24 dB` | **`+1.91 dB`** | Wins `14/14` vs. static (`+2.54 dB` vs. raw) |
-| Moving boom + lavalier (`n=20`, `16/20` moving, simulated motion) | `3.29 ms` RMSE · `+0.45 dB` | **`0.07 ms` RMSE · `+2.76 dB`** | `-80.1%` comb notch · `100%` polarity |
-| `48 kHz` stereo tape azimuth (`n=12`, simulated drift) | `-0.22 dB` HF mono sum | **`0.002 ms` RMSE · `+2.83 dB`** | `99.9%` HF recovery · `100%` polarity |
-| `1 Boom + N Lavs` scenes (`n=5`, simulated bleed) | `3.24 ms` RMSE | **`0.84 ms` RMSE (`+3.53 dB` mix)** | Wins `5/5` vs. pairwise alignment |
+| Real AMI close + distant meetings (`n=14`) | `+1.24 dB` static · `+1.65 dB` OttoAlign2 | **`+1.91 dB`** | Wins `14/14` vs. all rivals (`+2.54 dB` vs. raw) |
+| Real ICSI wireless-lag meetings (`n=8`, `-17..-47 ms`) | `+1.29 dB` static · `+1.68 dB` OttoAlign2 | **`+1.89 dB`** | Wins `8/8` vs. all rivals (coarse-to-fine `±55 ms`) |
+| Real 4-mic acoustic drums (`n=6`, `48 kHz`) | `+0.94 dB` static · `+1.46 dB` OttoAlign2 | **`+1.59 dB`** | Wins `6/6` vs. all rivals (`0.18 dB` timbre drift) |
+| Moving boom + lavalier (`n=20`, `16/20` moving, simulated motion) | `3.35 ms` RMSE · `+0.68 dB` | **`0.03 ms` RMSE · `+2.70 dB`** | `-43.2%` comb notch · `100%` polarity |
+| `48 kHz` stereo tape azimuth (`n=12`, simulated drift) | `+0.59 dB` HF mono sum | **`0.0009 ms` RMSE · `+3.00 dB`** | `100.0%` HF recovery · `100%` polarity |
+| `1 Boom + N Lavs` scenes (`n=5`, simulated bleed) | `1.15 ms` RMSE | **`0.89 ms` RMSE (`+3.47 dB` mix)** | Wins `4/5` test (`5/5` dev) vs. pairwise |
 
-On CPU, a 10 s `48 kHz` core solve runs in `280 ms` (Python) / `369 ms` (TypeScript). Full splits, time-varying phase ablations, Browser Studio timings, and REAPER DAW parity: [BENCHMARKS.md](BENCHMARKS.md).
+On CPU (`nice -n 10`, single-threaded BLAS), a 10 s `48 kHz` core solve runs in `681 ms` (Python) / `815 ms` (TypeScript). Uncorrelated speaker and white-noise pairs pass through untouched (`0.0` sample diff). Full splits, time-varying phase ablations, Browser Studio timings, and REAPER DAW parity: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Limits and license
 
@@ -85,4 +87,4 @@ On CPU, a 10 s `48 kHz` core solve runs in `280 ms` (Python) / `369 ms` (TypeScr
 
 - **Code:** [MIT](LICENSE). Native DAW plugin builds wrap permissive SDKs: `clap` (`1.2.9`, MIT), `clap-wrapper` (`v0.18.0`, MIT), `vst3sdk` (`v3.8.0`, MIT), `AudioUnitSDK` (`1.1.0`, Apache-2.0), and `ARA_SDK` (`2.3.0`, Apache-2.0).
 - **Studio fonts:** Unmodified D-DIN fonts by Datto under the [SIL Open Font License 1.1](web/public/fonts/COPYING.txt).
-- **Audio & evaluation corpora (`CC-BY 4.0`):** AMI Meeting Corpus (`edinburghcstr/ami`) and the OpenAIR Library, University of York ([BENCHMARKS.md](BENCHMARKS.md)).
+- **Audio & evaluation corpora:** `CC-BY-4.0` — AMI Meeting Corpus (`edinburghcstr/ami`), LibriTTS-R (`mythicinfinity/libritts_r`), and `Lumonopolis/openrir-ccby`; `CC0-1.0` — Virtuosity Drums (`sfzinstruments/virtuosity_drums`) and Versilian Community Sample Library (`sgossner/VCSL`) ([BENCHMARKS.md](BENCHMARKS.md)).

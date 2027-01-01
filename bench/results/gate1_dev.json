@@ -1,9 +1,9 @@
 {
   "split": "dev",
-  "elapsed_s": 11.27,
+  "elapsed_s": 33.56,
   "speed": {
-    "dynamic_10s_48k_ms": 278.7,
-    "azimuth_10s_48k_ms": 171.0
+    "dynamic_10s_48k_ms": 663.5,
+    "azimuth_10s_48k_ms": 472.2
   },
   "track_a_ami_real": {
     "n": 16,
@@ -40,7 +40,7 @@
         "delay_range_ms": 1.056,
         "polarity": 1,
         "timbre_drift_db": 0.029,
-        "solve_ms": 259.3
+        "solve_ms": 678.5
       },
       {
         "id": "dev_02_ES2011a_FEE041",
@@ -61,7 +61,7 @@
         "delay_range_ms": 0.409,
         "polarity": 1,
         "timbre_drift_db": 0.018,
-        "solve_ms": 258.6
+        "solve_ms": 666.6
       },
       {
         "id": "dev_03_ES2011a_FEE041",
@@ -82,7 +82,7 @@
         "delay_range_ms": 1.023,
         "polarity": 1,
         "timbre_drift_db": 0.03,
-        "solve_ms": 194.8
+        "solve_ms": 646.3
       },
       {
         "id": "dev_04_IB4010_MIO046",
@@ -103,7 +103,7 @@
         "delay_range_ms": 0.432,
         "polarity": 1,
         "timbre_drift_db": 0.021,
-        "solve_ms": 183.6
+        "solve_ms": 455.5
       },
       {
         "id": "dev_05_ES2011c_FEE043",
@@ -124,7 +124,7 @@
         "delay_range_ms": 0.138,
         "polarity": 1,
         "timbre_drift_db": 0.029,
-        "solve_ms": 185.3
+        "solve_ms": 450.8
       },
       {
         "id": "dev_06_ES2011b_FEE043",
@@ -145,7 +145,7 @@
         "delay_range_ms": 0.084,
         "polarity": 1,
         "timbre_drift_db": 0.011,
-        "solve_ms": 157.6
+        "solve_ms": 380.3
       },
       {
         "id": "dev_07_ES2011a_FEE041",
@@ -166,7 +166,7 @@
         "delay_range_ms": 0.256,
         "polarity": 1,
         "timbre_drift_db": 0.023,
-        "solve_ms": 158.5
+        "solve_ms": 393.0
       },
       {
         "id": "dev_08_ES2011b_FEE042",
@@ -187,7 +187,7 @@
         "delay_range_ms": 0.336,
         "polarity": 1,
         "timbre_drift_db": 0.027,
-        "solve_ms": 157.8
+        "solve_ms": 532.8
       },
       {
         "id": "dev_09_IB4001_FIE038",
@@ -208,7 +208,7 @@
         "delay_range_ms": 0.186,
         "polarity": 1,
         "timbre_drift_db": 0.025,
-        "solve_ms": 132.7
+        "solve_ms": 377.2
       },
       {
         "id": "dev_10_IB4001_FIE038",
@@ -229,7 +229,7 @@
         "delay_range_ms": 0.162,
         "polarity": 1,
         "timbre_drift_db": 0.026,
-        "solve_ms": 135.1
+        "solve_ms": 1527.5
       },
       {
         "id": "dev_11_ES2011c_FEE042",
@@ -250,7 +250,7 @@
         "delay_range_ms": 0.185,
         "polarity": 1,
         "timbre_drift_db": 0.046,
-        "solve_ms": 140.8
+        "solve_ms": 263.2
       },
       {
         "id": "dev_12_ES2011a_FEE044",
@@ -271,7 +271,7 @@
         "delay_range_ms": 1.06,
         "polarity": 1,
         "timbre_drift_db": 0.036,
-        "solve_ms": 138.3
+        "solve_ms": 242.4
       },
       {
         "id": "dev_13_ES2011a_FEE044",
@@ -292,7 +292,7 @@
         "delay_range_ms": 0.757,
         "polarity": 1,
         "timbre_drift_db": 0.074,
-        "solve_ms": 137.1
+        "solve_ms": 207.3
       },
       {
         "id": "dev_14_ES2011a_FEE043",
@@ -313,7 +313,7 @@
         "delay_range_ms": 0.757,
         "polarity": 1,
         "timbre_drift_db": 0.029,
-        "solve_ms": 123.8
+        "solve_ms": 177.9
       },
       {
         "id": "dev_15_ES2011a_FEE044",
@@ -334,7 +334,7 @@
         "delay_range_ms": 0.124,
         "polarity": 1,
         "timbre_drift_db": 0.039,
-        "solve_ms": 121.8
+        "solve_ms": 161.7
       },
       {
         "id": "dev_16_ES2011c_FEE044",
@@ -355,109 +355,194 @@
         "delay_range_ms": 0.191,
         "polarity": 1,
         "timbre_drift_db": 0.031,
-        "solve_ms": 117.7
+        "solve_ms": 154.8
       }
     ]
   },
   "track_b_moving_boom_lav": {
-    "n_total": 15,
-    "n_moving": 12,
+    "n_total": 20,
+    "n_moving": 16,
     "polarity_acc_pct": 100.0,
-    "moving_static_rmse_ms": 4.4471,
-    "moving_dynamic_rmse_ms": 0.0231,
-    "moving_unaligned_gain_db": -0.178,
-    "moving_static_gain_db": 0.535,
-    "moving_dynamic_gain_db": 2.789,
-    "moving_gain_over_static_db": 2.255,
-    "moving_static_comb_db": 4.131,
-    "moving_dynamic_comb_db": 0.578,
-    "moving_comb_reduction_pct": 86.0,
-    "all_mean_timbre_drift_db": 0.072,
+    "moving_static_rmse_ms": 4.5411,
+    "moving_dynamic_rmse_ms": 0.0294,
+    "moving_unaligned_gain_db": -0.029,
+    "moving_static_gain_db": 0.436,
+    "moving_dynamic_gain_db": 2.686,
+    "moving_gain_over_static_db": 2.25,
+    "moving_static_comb_db": 4.046,
+    "moving_dynamic_comb_db": 2.375,
+    "moving_comb_reduction_pct": 41.3,
+    "all_mean_timbre_drift_db": 0.067,
     "cases": [
       {
-        "id": "female_speech_a_48k__linear_walk",
+        "id": "libritts_1673_48k__linear_walk",
         "sr": 48000,
         "true_pol": 1,
         "est_pol": 1,
         "pol_ok": true,
-        "static_rmse_ms": 3.0209,
-        "dynamic_rmse_ms": 0.0067,
-        "unaligned_band_gain_db": -0.322,
-        "static_band_gain_db": 0.541,
-        "dynamic_band_gain_db": 2.767,
-        "unaligned_comb_db": 4.36,
-        "static_comb_db": 4.387,
-        "dynamic_comb_db": 0.391,
-        "timbre_drift_db": 0.064,
-        "solve_ms": 242.0
+        "static_rmse_ms": 4.8831,
+        "dynamic_rmse_ms": 0.011,
+        "unaligned_band_gain_db": 0.089,
+        "static_band_gain_db": 0.976,
+        "dynamic_band_gain_db": 2.713,
+        "unaligned_comb_db": 4.669,
+        "static_comb_db": 4.338,
+        "dynamic_comb_db": 2.021,
+        "timbre_drift_db": 0.058,
+        "solve_ms": 326.8
       },
       {
-        "id": "female_speech_a_48k__pacing_sine_inv",
+        "id": "libritts_1673_48k__pacing_sine_inv",
         "sr": 48000,
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 4.413,
-        "dynamic_rmse_ms": 0.0273,
-        "unaligned_band_gain_db": -0.386,
-        "static_band_gain_db": 0.539,
-        "dynamic_band_gain_db": 2.759,
-        "unaligned_comb_db": 4.273,
-        "static_comb_db": 3.68,
-        "dynamic_comb_db": 0.352,
-        "timbre_drift_db": 0.064,
-        "solve_ms": 248.5
+        "static_rmse_ms": 5.0873,
+        "dynamic_rmse_ms": 0.0339,
+        "unaligned_band_gain_db": -0.273,
+        "static_band_gain_db": 0.165,
+        "dynamic_band_gain_db": 2.706,
+        "unaligned_comb_db": 4.152,
+        "static_comb_db": 4.558,
+        "dynamic_comb_db": 1.978,
+        "timbre_drift_db": 0.076,
+        "solve_ms": 363.2
       },
       {
-        "id": "female_speech_a_48k__head_turn_burst",
+        "id": "libritts_1673_48k__head_turn_burst",
         "sr": 48000,
         "true_pol": 1,
         "est_pol": 1,
         "pol_ok": true,
-        "static_rmse_ms": 3.0914,
-        "dynamic_rmse_ms": 0.0106,
-        "unaligned_band_gain_db": -0.074,
-        "static_band_gain_db": 1.148,
-        "dynamic_band_gain_db": 2.771,
-        "unaligned_comb_db": 4.831,
-        "static_comb_db": 3.234,
-        "dynamic_comb_db": 0.43,
-        "timbre_drift_db": 0.051,
-        "solve_ms": 242.6
+        "static_rmse_ms": 3.1179,
+        "dynamic_rmse_ms": 0.0155,
+        "unaligned_band_gain_db": -0.326,
+        "static_band_gain_db": 0.856,
+        "dynamic_band_gain_db": 2.711,
+        "unaligned_comb_db": 4.631,
+        "static_comb_db": 4.26,
+        "dynamic_comb_db": 1.991,
+        "timbre_drift_db": 0.042,
+        "solve_ms": 392.9
       },
       {
-        "id": "female_speech_a_48k__reverse_approach_noisy",
+        "id": "libritts_1673_48k__reverse_approach_noisy",
         "sr": 48000,
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 3.414,
-        "dynamic_rmse_ms": 0.0272,
-        "unaligned_band_gain_db": -0.245,
-        "static_band_gain_db": 0.602,
-        "dynamic_band_gain_db": 2.757,
-        "unaligned_comb_db": 4.236,
-        "static_comb_db": 4.518,
-        "dynamic_comb_db": 0.525,
-        "timbre_drift_db": 0.061,
-        "solve_ms": 249.0
+        "static_rmse_ms": 5.4377,
+        "dynamic_rmse_ms": 0.0358,
+        "unaligned_band_gain_db": 0.531,
+        "static_band_gain_db": 0.207,
+        "dynamic_band_gain_db": 2.7,
+        "unaligned_comb_db": 4.355,
+        "static_comb_db": 4.235,
+        "dynamic_comb_db": 2.133,
+        "timbre_drift_db": 0.079,
+        "solve_ms": 477.1
       },
       {
-        "id": "female_speech_a_48k__stationary_hpf_inv",
+        "id": "libritts_1673_48k__stationary_hpf_inv",
         "sr": 48000,
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 0.0091,
-        "dynamic_rmse_ms": 0.0157,
-        "unaligned_band_gain_db": -0.14,
-        "static_band_gain_db": 1.765,
-        "dynamic_band_gain_db": 2.767,
-        "unaligned_comb_db": 10.34,
-        "static_comb_db": 0.641,
-        "dynamic_comb_db": 0.369,
-        "timbre_drift_db": 0.072,
-        "solve_ms": 236.9
+        "static_rmse_ms": 0.0144,
+        "dynamic_rmse_ms": 0.0208,
+        "unaligned_band_gain_db": 0.428,
+        "static_band_gain_db": 1.207,
+        "dynamic_band_gain_db": 2.706,
+        "unaligned_comb_db": 7.636,
+        "static_comb_db": 2.345,
+        "dynamic_comb_db": 2.007,
+        "timbre_drift_db": 0.065,
+        "solve_ms": 582.3
+      },
+      {
+        "id": "libritts_251_48k__linear_walk",
+        "sr": 48000,
+        "true_pol": 1,
+        "est_pol": 1,
+        "pol_ok": true,
+        "static_rmse_ms": 5.0875,
+        "dynamic_rmse_ms": 0.009,
+        "unaligned_band_gain_db": -0.012,
+        "static_band_gain_db": 0.394,
+        "dynamic_band_gain_db": 2.665,
+        "unaligned_comb_db": 4.038,
+        "static_comb_db": 4.065,
+        "dynamic_comb_db": 1.983,
+        "timbre_drift_db": 0.091,
+        "solve_ms": 583.5
+      },
+      {
+        "id": "libritts_251_48k__pacing_sine_inv",
+        "sr": 48000,
+        "true_pol": -1,
+        "est_pol": -1,
+        "pol_ok": true,
+        "static_rmse_ms": 4.6007,
+        "dynamic_rmse_ms": 0.0437,
+        "unaligned_band_gain_db": 0.546,
+        "static_band_gain_db": 0.443,
+        "dynamic_band_gain_db": 2.662,
+        "unaligned_comb_db": 3.892,
+        "static_comb_db": 3.743,
+        "dynamic_comb_db": 1.821,
+        "timbre_drift_db": 0.08,
+        "solve_ms": 1049.6
+      },
+      {
+        "id": "libritts_251_48k__head_turn_burst",
+        "sr": 48000,
+        "true_pol": 1,
+        "est_pol": 1,
+        "pol_ok": true,
+        "static_rmse_ms": 3.3102,
+        "dynamic_rmse_ms": 0.0129,
+        "unaligned_band_gain_db": -0.111,
+        "static_band_gain_db": 0.468,
+        "dynamic_band_gain_db": 2.658,
+        "unaligned_comb_db": 4.56,
+        "static_comb_db": 3.941,
+        "dynamic_comb_db": 1.971,
+        "timbre_drift_db": 0.069,
+        "solve_ms": 976.9
+      },
+      {
+        "id": "libritts_251_48k__reverse_approach_noisy",
+        "sr": 48000,
+        "true_pol": -1,
+        "est_pol": -1,
+        "pol_ok": true,
+        "static_rmse_ms": 4.1038,
+        "dynamic_rmse_ms": 0.0395,
+        "unaligned_band_gain_db": 0.422,
+        "static_band_gain_db": 0.37,
+        "dynamic_band_gain_db": 2.65,
+        "unaligned_comb_db": 4.194,
+        "static_comb_db": 3.939,
+        "dynamic_comb_db": 1.925,
+        "timbre_drift_db": 0.066,
+        "solve_ms": 834.5
+      },
+      {
+        "id": "libritts_251_48k__stationary_hpf_inv",
+        "sr": 48000,
+        "true_pol": -1,
+        "est_pol": -1,
+        "pol_ok": true,
+        "static_rmse_ms": 0.0104,
+        "dynamic_rmse_ms": 0.0144,
+        "unaligned_band_gain_db": -1.034,
+        "static_band_gain_db": 1.467,
+        "dynamic_band_gain_db": 2.676,
+        "unaligned_comb_db": 7.869,
+        "static_comb_db": 2.337,
+        "dynamic_comb_db": 1.87,
+        "timbre_drift_db": 0.086,
+        "solve_ms": 641.3
       },
       {
         "id": "dev_01_IB4001_MIO092_16k__linear_walk",
@@ -465,16 +550,16 @@
         "true_pol": 1,
         "est_pol": 1,
         "pol_ok": true,
-        "static_rmse_ms": 8.3328,
-        "dynamic_rmse_ms": 0.0079,
-        "unaligned_band_gain_db": 0.382,
-        "static_band_gain_db": -0.353,
-        "dynamic_band_gain_db": 2.799,
-        "unaligned_comb_db": 4.755,
-        "static_comb_db": 4.953,
-        "dynamic_comb_db": 0.371,
-        "timbre_drift_db": 0.092,
-        "solve_ms": 255.4
+        "static_rmse_ms": 5.601,
+        "dynamic_rmse_ms": 0.009,
+        "unaligned_band_gain_db": 0.323,
+        "static_band_gain_db": 0.056,
+        "dynamic_band_gain_db": 2.689,
+        "unaligned_comb_db": 4.429,
+        "static_comb_db": 4.372,
+        "dynamic_comb_db": 2.427,
+        "timbre_drift_db": 0.078,
+        "solve_ms": 719.0
       },
       {
         "id": "dev_01_IB4001_MIO092_16k__pacing_sine_inv",
@@ -482,16 +567,16 @@
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 4.6493,
-        "dynamic_rmse_ms": 0.0287,
-        "unaligned_band_gain_db": -0.049,
-        "static_band_gain_db": 0.283,
-        "dynamic_band_gain_db": 2.789,
-        "unaligned_comb_db": 4.71,
-        "static_comb_db": 4.901,
-        "dynamic_comb_db": 0.468,
-        "timbre_drift_db": 0.082,
-        "solve_ms": 261.9
+        "static_rmse_ms": 4.685,
+        "dynamic_rmse_ms": 0.0286,
+        "unaligned_band_gain_db": -0.176,
+        "static_band_gain_db": 0.35,
+        "dynamic_band_gain_db": 2.687,
+        "unaligned_comb_db": 4.113,
+        "static_comb_db": 4.605,
+        "dynamic_comb_db": 2.34,
+        "timbre_drift_db": 0.07,
+        "solve_ms": 741.8
       },
       {
         "id": "dev_01_IB4001_MIO092_16k__head_turn_burst",
@@ -499,16 +584,16 @@
         "true_pol": 1,
         "est_pol": 1,
         "pol_ok": true,
-        "static_rmse_ms": 1.5886,
-        "dynamic_rmse_ms": 0.0094,
-        "unaligned_band_gain_db": 0.353,
-        "static_band_gain_db": 0.989,
-        "dynamic_band_gain_db": 2.795,
-        "unaligned_comb_db": 4.646,
-        "static_comb_db": 4.137,
-        "dynamic_comb_db": 0.508,
-        "timbre_drift_db": 0.082,
-        "solve_ms": 254.4
+        "static_rmse_ms": 1.5942,
+        "dynamic_rmse_ms": 0.0106,
+        "unaligned_band_gain_db": 0.245,
+        "static_band_gain_db": 1.028,
+        "dynamic_band_gain_db": 2.685,
+        "unaligned_comb_db": 4.4,
+        "static_comb_db": 3.898,
+        "dynamic_comb_db": 2.466,
+        "timbre_drift_db": 0.077,
+        "solve_ms": 760.0
       },
       {
         "id": "dev_01_IB4001_MIO092_16k__reverse_approach_noisy",
@@ -516,16 +601,16 @@
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 4.189,
-        "dynamic_rmse_ms": 0.0192,
-        "unaligned_band_gain_db": 0.259,
-        "static_band_gain_db": 0.737,
-        "dynamic_band_gain_db": 2.784,
-        "unaligned_comb_db": 4.554,
-        "static_comb_db": 4.318,
-        "dynamic_comb_db": 0.866,
-        "timbre_drift_db": 0.057,
-        "solve_ms": 264.2
+        "static_rmse_ms": 4.6414,
+        "dynamic_rmse_ms": 0.0309,
+        "unaligned_band_gain_db": 0.094,
+        "static_band_gain_db": 0.051,
+        "dynamic_band_gain_db": 2.681,
+        "unaligned_comb_db": 4.156,
+        "static_comb_db": 4.215,
+        "dynamic_comb_db": 2.443,
+        "timbre_drift_db": 0.056,
+        "solve_ms": 654.5
       },
       {
         "id": "dev_01_IB4001_MIO092_16k__stationary_hpf_inv",
@@ -533,16 +618,16 @@
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 0.0102,
-        "dynamic_rmse_ms": 0.0125,
-        "unaligned_band_gain_db": 0.337,
-        "static_band_gain_db": 1.26,
-        "dynamic_band_gain_db": 2.788,
-        "unaligned_comb_db": 10.96,
-        "static_comb_db": 0.612,
-        "dynamic_comb_db": 0.356,
-        "timbre_drift_db": 0.075,
-        "solve_ms": 251.4
+        "static_rmse_ms": 0.009,
+        "dynamic_rmse_ms": 0.0115,
+        "unaligned_band_gain_db": 0.231,
+        "static_band_gain_db": 1.193,
+        "dynamic_band_gain_db": 2.695,
+        "unaligned_comb_db": 8.009,
+        "static_comb_db": 2.923,
+        "dynamic_comb_db": 2.407,
+        "timbre_drift_db": 0.06,
+        "solve_ms": 625.4
       },
       {
         "id": "dev_02_ES2011a_FEE041_16k__linear_walk",
@@ -550,16 +635,16 @@
         "true_pol": 1,
         "est_pol": 1,
         "pol_ok": true,
-        "static_rmse_ms": 7.6001,
-        "dynamic_rmse_ms": 0.007,
-        "unaligned_band_gain_db": -0.462,
-        "static_band_gain_db": 0.134,
-        "dynamic_band_gain_db": 2.815,
-        "unaligned_comb_db": 4.429,
-        "static_comb_db": 4.288,
-        "dynamic_comb_db": 0.368,
-        "timbre_drift_db": 0.08,
-        "solve_ms": 246.9
+        "static_rmse_ms": 4.4399,
+        "dynamic_rmse_ms": 0.0193,
+        "unaligned_band_gain_db": -0.508,
+        "static_band_gain_db": -0.039,
+        "dynamic_band_gain_db": 2.697,
+        "unaligned_comb_db": 4.062,
+        "static_comb_db": 3.628,
+        "dynamic_comb_db": 3.25,
+        "timbre_drift_db": 0.059,
+        "solve_ms": 618.5
       },
       {
         "id": "dev_02_ES2011a_FEE041_16k__pacing_sine_inv",
@@ -567,16 +652,16 @@
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 4.6719,
-        "dynamic_rmse_ms": 0.0379,
-        "unaligned_band_gain_db": -0.915,
+        "static_rmse_ms": 4.6762,
+        "dynamic_rmse_ms": 0.0895,
+        "unaligned_band_gain_db": -0.73,
         "static_band_gain_db": 0.661,
-        "dynamic_band_gain_db": 2.818,
-        "unaligned_comb_db": 4.361,
-        "static_comb_db": 3.85,
-        "dynamic_comb_db": 0.597,
-        "timbre_drift_db": 0.115,
-        "solve_ms": 257.6
+        "dynamic_band_gain_db": 2.697,
+        "unaligned_comb_db": 3.788,
+        "static_comb_db": 3.708,
+        "dynamic_comb_db": 2.906,
+        "timbre_drift_db": 0.083,
+        "solve_ms": 628.3
       },
       {
         "id": "dev_02_ES2011a_FEE041_16k__head_turn_burst",
@@ -584,16 +669,16 @@
         "true_pol": 1,
         "est_pol": 1,
         "pol_ok": true,
-        "static_rmse_ms": 1.6035,
-        "dynamic_rmse_ms": 0.015,
-        "unaligned_band_gain_db": -0.856,
-        "static_band_gain_db": 0.89,
-        "dynamic_band_gain_db": 2.814,
-        "unaligned_comb_db": 4.999,
-        "static_comb_db": 3.505,
-        "dynamic_comb_db": 0.71,
-        "timbre_drift_db": 0.051,
-        "solve_ms": 251.8
+        "static_rmse_ms": 1.6027,
+        "dynamic_rmse_ms": 0.0253,
+        "unaligned_band_gain_db": -0.681,
+        "static_band_gain_db": 0.694,
+        "dynamic_band_gain_db": 2.69,
+        "unaligned_comb_db": 4.107,
+        "static_comb_db": 3.656,
+        "dynamic_comb_db": 3.243,
+        "timbre_drift_db": 0.046,
+        "solve_ms": 610.2
       },
       {
         "id": "dev_02_ES2011a_FEE041_16k__reverse_approach_noisy",
@@ -601,16 +686,16 @@
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 6.7913,
-        "dynamic_rmse_ms": 0.0803,
-        "unaligned_band_gain_db": 0.183,
-        "static_band_gain_db": 0.249,
-        "dynamic_band_gain_db": 2.806,
-        "unaligned_comb_db": 4.19,
-        "static_comb_db": 3.805,
-        "dynamic_comb_db": 1.349,
-        "timbre_drift_db": 0.067,
-        "solve_ms": 262.7
+        "static_rmse_ms": 9.7886,
+        "dynamic_rmse_ms": 0.0559,
+        "unaligned_band_gain_db": 0.105,
+        "static_band_gain_db": 0.291,
+        "dynamic_band_gain_db": 2.683,
+        "unaligned_comb_db": 3.777,
+        "static_comb_db": 3.583,
+        "dynamic_comb_db": 3.105,
+        "timbre_drift_db": 0.05,
+        "solve_ms": 603.9
       },
       {
         "id": "dev_02_ES2011a_FEE041_16k__stationary_hpf_inv",
@@ -618,101 +703,101 @@
         "true_pol": -1,
         "est_pol": -1,
         "pol_ok": true,
-        "static_rmse_ms": 0.0079,
-        "dynamic_rmse_ms": 0.0145,
-        "unaligned_band_gain_db": 0.617,
-        "static_band_gain_db": -0.984,
-        "dynamic_band_gain_db": 2.813,
-        "unaligned_comb_db": 10.392,
-        "static_comb_db": 0.538,
-        "dynamic_comb_db": 0.361,
-        "timbre_drift_db": 0.068,
-        "solve_ms": 245.2
+        "static_rmse_ms": 0.0103,
+        "dynamic_rmse_ms": 0.0453,
+        "unaligned_band_gain_db": 0.78,
+        "static_band_gain_db": -0.613,
+        "dynamic_band_gain_db": 2.7,
+        "unaligned_comb_db": 6.274,
+        "static_comb_db": 3.443,
+        "dynamic_comb_db": 3.185,
+        "timbre_drift_db": 0.049,
+        "solve_ms": 529.8
       }
     ]
   },
   "track_c_stereo_azimuth": {
     "n": 6,
     "polarity_acc_pct": 100.0,
-    "mean_rmse_ms": 0.00175,
-    "mean_unaligned_hf_gain_db": -0.522,
-    "mean_static_hf_gain_db": -0.28,
-    "mean_restored_hf_gain_db": 2.809,
-    "mean_gt_hf_gain_db": 2.798,
+    "mean_rmse_ms": 0.00043,
+    "mean_unaligned_hf_gain_db": 0.019,
+    "mean_static_hf_gain_db": -0.035,
+    "mean_restored_hf_gain_db": 2.952,
+    "mean_gt_hf_gain_db": 2.952,
     "mean_residual_hf_loss_db": 0.0,
     "mean_hf_recovery_pct": 100.0,
     "cases": [
       {
-        "id": "flute__linear_skew",
+        "id": "recorder__linear_skew",
         "pol_ok": true,
-        "rmse_ms": 0.00162,
-        "gt_hf_gain_db": 2.846,
-        "unaligned_hf_gain_db": -0.363,
-        "static_hf_gain_db": -0.728,
-        "restored_hf_gain_db": 2.852,
+        "rmse_ms": 0.0002,
+        "gt_hf_gain_db": 2.907,
+        "unaligned_hf_gain_db": 0.58,
+        "static_hf_gain_db": -1.202,
+        "restored_hf_gain_db": 2.908,
         "residual_hf_loss_db": 0.0,
         "hf_recovery_pct": 100.0,
-        "solve_ms": 117.6
+        "solve_ms": 277.5
       },
       {
-        "id": "flute__warped_sine",
+        "id": "recorder__warped_sine",
         "pol_ok": true,
-        "rmse_ms": 0.00198,
-        "gt_hf_gain_db": 2.846,
-        "unaligned_hf_gain_db": 0.177,
-        "static_hf_gain_db": 1.008,
-        "restored_hf_gain_db": 2.851,
+        "rmse_ms": 0.00083,
+        "gt_hf_gain_db": 2.907,
+        "unaligned_hf_gain_db": -0.095,
+        "static_hf_gain_db": 0.239,
+        "restored_hf_gain_db": 2.908,
         "residual_hf_loss_db": 0.0,
         "hf_recovery_pct": 100.0,
-        "solve_ms": 117.1
+        "solve_ms": 309.2
       },
       {
-        "id": "flute__skew_plus_inv",
+        "id": "recorder__skew_plus_inv",
         "pol_ok": true,
-        "rmse_ms": 0.00152,
-        "gt_hf_gain_db": 2.846,
-        "unaligned_hf_gain_db": -2.434,
-        "static_hf_gain_db": 0.351,
-        "restored_hf_gain_db": 2.852,
+        "rmse_ms": 0.00015,
+        "gt_hf_gain_db": 2.907,
+        "unaligned_hf_gain_db": 0.276,
+        "static_hf_gain_db": 0.822,
+        "restored_hf_gain_db": 2.908,
         "residual_hf_loss_db": 0.0,
         "hf_recovery_pct": 100.0,
-        "solve_ms": 117.0
+        "solve_ms": 315.1
       },
       {
-        "id": "tuba__linear_skew",
+        "id": "pipe_organ__linear_skew",
         "pol_ok": true,
-        "rmse_ms": 0.00136,
-        "gt_hf_gain_db": 2.751,
-        "unaligned_hf_gain_db": -0.198,
-        "static_hf_gain_db": -1.135,
-        "restored_hf_gain_db": 2.768,
+        "rmse_ms": 0.00026,
+        "gt_hf_gain_db": 2.996,
+        "unaligned_hf_gain_db": -0.336,
+        "static_hf_gain_db": -0.416,
+        "restored_hf_gain_db": 2.997,
         "residual_hf_loss_db": 0.0,
         "hf_recovery_pct": 100.0,
-        "solve_ms": 118.0
+        "solve_ms": 304.9
       },
       {
-        "id": "tuba__warped_sine",
+        "id": "pipe_organ__warped_sine",
         "pol_ok": true,
-        "rmse_ms": 0.00246,
-        "gt_hf_gain_db": 2.751,
-        "unaligned_hf_gain_db": -0.703,
-        "static_hf_gain_db": -0.458,
-        "restored_hf_gain_db": 2.762,
+        "rmse_ms": 0.00093,
+        "gt_hf_gain_db": 2.996,
+        "unaligned_hf_gain_db": -0.28,
+        "static_hf_gain_db": 0.381,
+        "restored_hf_gain_db": 2.997,
         "residual_hf_loss_db": 0.0,
         "hf_recovery_pct": 100.0,
-        "solve_ms": 118.7
+        "solve_ms": 326.6
       },
       {
-        "id": "tuba__skew_plus_inv",
+        "id": "pipe_organ__skew_plus_inv",
         "pol_ok": true,
-        "rmse_ms": 0.00153,
-        "gt_hf_gain_db": 2.751,
-        "unaligned_hf_gain_db": 0.39,
-        "static_hf_gain_db": -0.72,
-        "restored_hf_gain_db": 2.768,
+        "rmse_ms": 0.00022,
+        "gt_hf_gain_db": 2.996,
+        "unaligned_hf_gain_db": -0.032,
+        "static_hf_gain_db": -0.036,
+        "restored_hf_gain_db": 2.997,
         "residual_hf_loss_db": 0.0,
         "hf_recovery_pct": 100.0,
-        "solve_ms": 118.1
+        "solve_ms": 325.0
       }
     ]
   }

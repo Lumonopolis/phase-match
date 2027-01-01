@@ -112,13 +112,14 @@ def _crossfade_switch(raw_sig: np.ndarray, aligned_sig: np.ndarray, switch_idx: 
 
 
 def make_cut1_boom_lav_mid_sentence(sr: int = 48000) -> tuple[np.ndarray, dict]:
-    """Cut 1 (~11.5 s): Moving Boom + Lav + Head-Turn Phase Sweep — mid-sentence switch Raw -> Aligned!"""
-    oa = CACHE_DIR / "openair"
-    sp, _ = load_wav(oa / "adult_female_speech.wav", target_sr=sr, mono=True)
+    """Cut 1 (~11.5 s): Moving Boom + Lav + Head-Turn Phase Sweep (LibriTTS-R + openrir-ccby, CC-BY-4.0) — Raw -> Aligned."""
+    sp, _ = load_wav(CACHE_DIR / "speech" / "libritts_preset_3570.wav", target_sr=sr, mono=True)
     sp = _trim_active(sp, sr)
-    dry = _norm_rms(sp[int(11.5 * sr) : int(23.0 * sr)].copy(), 0.14)
+    while sp.size < int(11.5 * sr):
+        sp = np.concatenate([sp, sp])
+    dry = _norm_rms(sp[: int(11.5 * sr)].copy(), 0.14)
 
-    ir, _ = load_wav(oa / "typing_omni.wav", target_sr=sr, mono=True)
+    ir, _ = load_wav(CACHE_DIR / "rirs" / "openrir_office_mono.wav", target_sr=sr, mono=True)
     pk = int(np.argmax(np.abs(ir)))
     ir_tail = ir[pk + int(0.005 * sr) : pk + int(0.35 * sr)]
 
@@ -159,16 +160,16 @@ def make_cut1_boom_lav_mid_sentence(sr: int = 48000) -> tuple[np.ndarray, dict]:
 
 
 def make_cut2_multimic_2actor(sr: int = 48000) -> tuple[np.ndarray, np.ndarray, dict]:
-    """Cut 2 (~11.5 s): 2-Actor Boom + 2 Lavs Crosstalk Scene — Raw Mix vs Multi-Mic Aligned!"""
-    oa = CACHE_DIR / "openair"
+    """Cut 2 (~11.5 s): 2-Actor Boom + 2 Lavs Crosstalk Scene (LibriTTS-R + AMI, CC-BY-4.0) — Raw vs Multi-Mic Aligned."""
     ami_test = CACHE_DIR / "ami" / "test"
-    sp1, _ = load_wav(oa / "adult_female_speech.wav", target_sr=sr, mono=True)
+    sp1, _ = load_wav(CACHE_DIR / "speech" / "libritts_preset_3570.wav", target_sr=sr, mono=True)
     sp2, _ = load_wav(ami_test / "test_04_ES2004c_MEE014_ihm.wav", target_sr=sr, mono=True)
     sp1 = _trim_active(sp1, sr)
 
     dur = 5.4
     n = int(dur * sr)
-    a1_src = _norm_rms(sp1[:n].copy(), 0.14)
+    off = min(int(21.40 * sr), max(0, sp1.size - n))
+    a1_src = _norm_rms(sp1[off : off + n].copy(), 0.14)
     a2_src = _norm_rms(sp2[:n].copy(), 0.14)
 
     t = np.arange(n, dtype=np.float64) / float(sr)
@@ -206,14 +207,13 @@ def make_cut2_multimic_2actor(sr: int = 48000) -> tuple[np.ndarray, np.ndarray, 
 
 
 def make_cut3_azimuth_mid_groove(sr: int = 48000) -> tuple[np.ndarray, dict]:
-    """Cut 3 (~10.0 s): Drifting 48 kHz Stereo Tape Drums Mono Check — mid-groove Raw -> Restored!"""
-    oa = CACHE_DIR / "openair"
-    drums, _ = load_wav(oa / "drums.wav", target_sr=sr, mono=True)
+    """Cut 3 (~10.0 s): Drifting 48 kHz Stereo Tape Drums Mono Check (Virtuosity Drums CC0-1.0 + openrir-ccby CC-BY-4.0)."""
+    drums, _ = load_wav(CACHE_DIR / "instruments" / "virtuosity_drums_oh_stereo.wav", target_sr=sr, mono=True)
     while drums.size < int(10.0 * sr):
         drums = np.concatenate([drums, drums])
     dry = _norm_rms(drums[: int(10.0 * sr)], 0.14)
 
-    ortf, _ = load_wav(oa / "stairwell_ortf.wav", target_sr=sr, mono=False)
+    ortf, _ = load_wav(CACHE_DIR / "rirs" / "openrir_office_stereo.wav", target_sr=sr, mono=False)
     pk = int(np.argmax(np.abs(ortf[:, 0])))
     ir_l = ortf[pk : pk + int(0.22 * sr), 0]
     ir_r = ortf[pk : pk + int(0.22 * sr), 1]

@@ -14,4 +14,4 @@ Open-source (MIT) dynamic phase aligner for moving boom + lavalier dialogue, mul
 - **Stereo tape azimuth restoration:** Tracks drifting tape-head azimuth so stereo transfers sum cleanly to mono.
 - **Native DAW plugins (`plugin/`):** C++17 `CLAP`, `VST3`, `AUv2`, and `ARA2` plugins for real-time sidechain/stereo processing or non-destructive ARA2 timeline rendering.
 - **Post-production exports:** 24-bit WAVs with BWF `bext` `TimeReference` preserved across Python CLI (`align`, `multimic`, `azimuth`, `batch`), TypeScript, and the Browser Studio.
-- **License:** MIT for code; SIL OFL 1.1 for D-DIN fonts; CC-BY 4.0 for AMI & OpenAIR York audio.
+- **License:** MIT for code; SIL OFL 1.1 for D-DIN fonts; CC-BY-4.0 for AMI (`edinburghcstr/ami`), LibriTTS-R (`mythicinfinity/libritts_r`), and `Lumonopolis/openrir-ccby`; CC0-1.0 for Virtuosity Drums (`sfzinstruments/virtuosity_drums`) and VCSL (`sgossner/VCSL`).

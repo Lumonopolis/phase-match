@@ -76,7 +76,7 @@ def eval_track_a_ami(split: str) -> dict:
         close_x, dist_x = close_x[:n], dist_x[:n]
 
         m_un = compute_coherence_metrics(close_x, dist_x, sr, f_lo=150.0, f_hi=4500.0)
-        stat_al, stat_d_ms, stat_pol = static_gcc_phat_baseline(close_x, dist_x, sr=sr, max_delay_ms=25.0)
+        stat_al, stat_d_ms, stat_pol = static_gcc_phat_baseline(close_x, dist_x, sr=sr, max_delay_ms=55.0)
         m_stat = compute_coherence_metrics(close_x, stat_al, sr, f_lo=150.0, f_hi=4500.0)
 
         res_sp = align_pair(close_x, dist_x, sr=sr, mode="static", spectral_phase=True)
@@ -185,31 +185,27 @@ def _make_boom_lav_pair(
 
 def eval_track_b_moving_boom_lav(split: str) -> dict:
     """Track B: 48 kHz & 16 kHz moving-actor Boom + Lav with exact ground-truth tau(t), HPF phase, and polarity."""
-    oa = CACHE_DIR / "openair"
-    room_ir48, sr_ir = load_wav(oa / "typing_omni.wav", target_sr=48000, mono=True)
-    room_ir16, _ = load_wav(oa / "typing_omni.wav", target_sr=16000, mono=True)
+    rir_dir = CACHE_DIR / "rirs"
+    sp_dir = CACHE_DIR / "speech"
+    room_ir48, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=48000, mono=True)
+    room_ir16, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=16000, mono=True)
 
-    # Disjoint real speech sources: dev uses adult_female_speech[0..8s] + AMI validation IHM;
-    # test uses adult_female_speech[12..20s] + operatic_voice + AMI test IHM
+    # Disjoint CC-BY-4.0 speech sources: dev uses LibriTTS-R dev.clean (spk 1673, 251) + AMI dev IHM;
+    # test uses LibriTTS-R test.clean (spk 4446, 8455) + AMI test IHM
     ami_dir = CACHE_DIR / "ami" / split
     ami_pairs = json.loads((ami_dir / "pairs.json").read_text())
-    sp48, sr48 = load_wav(oa / "adult_female_speech.wav", target_sr=48000, mono=True)
-    # Trim any leading silence
-    nz = np.where(np.abs(sp48) > 0.01 * np.max(np.abs(sp48)))[0]
-    sp48 = sp48[int(nz[0]) :] if nz.size > 0 else sp48
     sources: list[tuple[str, np.ndarray, int, np.ndarray]] = []
     if split == "dev":
-        sources.append(("female_speech_a_48k", sp48[: int(8 * sr48)], 48000, room_ir48))
+        for tag, fn in [("libritts_1673_48k", "libritts_dev_1673.wav"), ("libritts_251_48k", "libritts_dev_251.wav")]:
+            sp, _ = load_wav(sp_dir / fn, target_sr=48000, mono=True)
+            sources.append((tag, sp[: int(8 * 48000)], 48000, room_ir48))
         for item in ami_pairs[:2]:
             x, _ = load_wav(ami_dir / item["ihm_wav"], target_sr=16000, mono=True)
             sources.append((f"{item['id']}_16k", x, 16000, room_ir16))
     else:
-        off = min(int(12 * sr48), max(0, sp48.size - int(8 * sr48)))
-        sources.append(("female_speech_b_48k", sp48[off : off + int(8 * sr48)], 48000, room_ir48))
-        sing, _ = load_wav(oa / "singing.wav", target_sr=48000, mono=True)
-        if sing.size < 6 * 48000:
-            sing = np.concatenate([sing, np.zeros(int(0.4 * 48000)), sing])
-        sources.append(("operatic_voice_48k", sing[: int(8 * 48000)], 48000, room_ir48))
+        for tag, fn in [("libritts_4446_48k", "libritts_test_4446.wav"), ("libritts_8455_48k", "libritts_test_8455.wav")]:
+            sp, _ = load_wav(sp_dir / fn, target_sr=48000, mono=True)
+            sources.append((tag, sp[: int(8 * 48000)], 48000, room_ir48))
         for item in ami_pairs[:2]:
             x, _ = load_wav(ami_dir / item["ihm_wav"], target_sr=16000, mono=True)
             sources.append((f"{item['id']}_16k", x, 16000, room_ir16))
@@ -290,18 +286,23 @@ def eval_track_b_moving_boom_lav(split: str) -> dict:
 
 
 def eval_track_c_stereo_azimuth(split: str) -> dict:
-    """Track C: 48 kHz real stereo recordings with drifting analog tape-head azimuth skew."""
-    oa = CACHE_DIR / "openair"
-    ortf_ir, _ = load_wav(oa / "stairwell_ortf.wav", target_sr=48000, mono=False)
-    # Trim stereo ORTF room IR to crisp 0.25 s studio room ambience so L & R are genuinely distinct stereo!
-    pk = int(np.argmax(np.abs(ortf_ir[:, 0])))
-    ir_l = ortf_ir[pk : pk + int(0.25 * 48000), 0]
-    ir_r = ortf_ir[pk : pk + int(0.25 * 48000), 1]
+    """Track C: 48 kHz real stereo recordings (CC0-1.0 instruments + CC-BY-4.0 openrir-ccby) with drifting tape azimuth."""
+    rir_dir = CACHE_DIR / "rirs"
+    inst_dir = CACHE_DIR / "instruments"
+    st_ir, _ = load_wav(rir_dir / "openrir_office_stereo.wav", target_sr=48000, mono=False)
+    pk = int(np.argmax(np.abs(st_ir[:, 0])))
+    ir_l = st_ir[pk : pk + int(0.25 * 48000), 0]
+    ir_r = st_ir[pk : pk + int(0.25 * 48000), 1]
 
     if split == "dev":
-        files = [("flute", "flute_music.wav"), ("tuba", "tuba_music.wav")]
+        files = [("recorder", "vcsl_recorder.wav"), ("pipe_organ", "vcsl_pipe_organ.wav")]
     else:
-        files = [("drums", "drums.wav"), ("singing", "singing.wav"), ("trumpet", "trumpet.wav"), ("viola", "viola.wav")]
+        files = [
+            ("drums", "virtuosity_drums_oh_stereo.wav"),
+            ("concert_harp", "vcsl_concert_harp.wav"),
+            ("harpsichord", "vcsl_harpsichord.wav"),
+            ("marimba", "vcsl_marimba.wav"),
+        ]
 
     drifts = [
         ("linear_skew", lambda t, dur: -0.55 + 1.0 * (t / dur), 1),
@@ -311,7 +312,7 @@ def eval_track_c_stereo_azimuth(split: str) -> dict:
 
     cases = []
     for name, fname in files:
-        dry, sr = load_wav(oa / fname, target_sr=48000, mono=True)
+        dry, sr = load_wav(inst_dir / fname, target_sr=48000, mono=True)
         # Ensure at least 4.5s and cap at 7.0s
         while dry.size < int(4.5 * sr):
             dry = np.concatenate([dry, dry])
@@ -379,8 +380,10 @@ def eval_track_c_stereo_azimuth(split: str) -> dict:
 
 
 def bench_speed_10s() -> dict[str, float]:
-    oa = CACHE_DIR / "openair"
-    m1, sr = load_wav(oa / "adult_female_speech.wav", target_sr=48000, mono=True)
+    sp_dir = CACHE_DIR / "speech"
+    m1, sr = load_wav(sp_dir / "libritts_test_4446.wav", target_sr=48000, mono=True)
+    while m1.size < int(10.0 * sr):
+        m1 = np.concatenate([m1, m1])
     x = m1[: int(10.0 * sr)]
     t = np.arange(x.size, dtype=np.float64) / float(sr)
     y = resample_variable_delay(x, -(3.0 + 2.5 * np.sin(2.0 * math.pi * 0.2 * t)) * sr / 1000.0)

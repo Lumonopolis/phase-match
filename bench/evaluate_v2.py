@@ -90,29 +90,25 @@ def _trim_active(x: np.ndarray, sr: int, dur_s: float) -> np.ndarray:
 
 def eval_track_d1_dynamic_phase(split: str) -> dict:
     """Track D1: Time-varying spectral phase drift (head turns, off-axis shotgun, moving wall bounces)."""
-    oa = CACHE_DIR / "openair"
-    room_ir48, _ = load_wav(oa / "typing_omni.wav", target_sr=48000, mono=True)
-    room_ir16, _ = load_wav(oa / "typing_omni.wav", target_sr=16000, mono=True)
+    rir_dir = CACHE_DIR / "rirs"
+    sp_dir = CACHE_DIR / "speech"
+    room_ir48, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=48000, mono=True)
+    room_ir16, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=16000, mono=True)
     ami_dir = CACHE_DIR / "ami" / split
     ami_pairs = json.loads((ami_dir / "pairs.json").read_text())
 
-    sp48, _ = load_wav(oa / "adult_female_speech.wav", target_sr=48000, mono=True)
-    nz = np.where(np.abs(sp48) > 0.01 * np.max(np.abs(sp48)))[0]
-    sp48 = sp48[int(nz[0]) :] if nz.size > 0 else sp48
-
     sources: list[tuple[str, np.ndarray, int, np.ndarray]] = []
     if split == "dev":
-        m1, _ = load_wav(oa / "macbeth_1.wav", target_sr=48000, mono=True)
-        sources.append(("female_a_48k", sp48[: int(7.5 * 48000)], 48000, room_ir48))
-        sources.append(("macbeth1_48k", _trim_active(m1, 48000, 7.5), 48000, room_ir48))
+        for tag, fn in [("libritts_1673_48k", "libritts_dev_1673.wav"), ("libritts_251_48k", "libritts_dev_251.wav")]:
+            sp, _ = load_wav(sp_dir / fn, target_sr=48000, mono=True)
+            sources.append((tag, _trim_active(sp, 48000, 7.5), 48000, room_ir48))
         for item in ami_pairs[:2]:
             x, _ = load_wav(ami_dir / item["ihm_wav"], target_sr=16000, mono=True)
             sources.append((f"{item['id']}_16k", x[: int(7.5 * 16000)], 16000, room_ir16))
     else:
-        m2, _ = load_wav(oa / "macbeth_2.wav", target_sr=48000, mono=True)
-        off = min(int(12 * 48000), max(0, sp48.size - int(7.5 * 48000)))
-        sources.append(("female_b_48k", sp48[off : off + int(7.5 * 48000)], 48000, room_ir48))
-        sources.append(("macbeth2_48k", _trim_active(m2, 48000, 7.5), 48000, room_ir48))
+        for tag, fn in [("libritts_4446_48k", "libritts_test_4446.wav"), ("libritts_8455_48k", "libritts_test_8455.wav")]:
+            sp, _ = load_wav(sp_dir / fn, target_sr=48000, mono=True)
+            sources.append((tag, _trim_active(sp, 48000, 7.5), 48000, room_ir48))
         for item in ami_pairs[:2]:
             x, _ = load_wav(ami_dir / item["ihm_wav"], target_sr=16000, mono=True)
             sources.append((f"{item['id']}_16k", x[: int(7.5 * 16000)], 16000, room_ir16))
@@ -229,9 +225,10 @@ def _place_turns(speech: np.ndarray, total_len: int, windows_s: list[tuple[float
 
 def eval_track_d2_multimic_crosstalk(split: str) -> dict:
     """Track D2: 1 Boom + 2/3 Actor Lavs with realistic inter-actor crosstalk bleed (-9..-12 dB) & overlaps."""
-    oa = CACHE_DIR / "openair"
-    room_ir16, _ = load_wav(oa / "typing_omni.wav", target_sr=16000, mono=True)
-    room_ir48, _ = load_wav(oa / "typing_omni.wav", target_sr=48000, mono=True)
+    rir_dir = CACHE_DIR / "rirs"
+    sp_dir = CACHE_DIR / "speech"
+    room_ir16, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=16000, mono=True)
+    room_ir48, _ = load_wav(rir_dir / "openrir_office_mono.wav", target_sr=48000, mono=True)
     ami_dir = CACHE_DIR / "ami" / split
     ami_pairs = json.loads((ami_dir / "pairs.json").read_text())
 
@@ -245,19 +242,16 @@ def eval_track_d2_multimic_crosstalk(split: str) -> dict:
             spk_wavs.append((item["speaker_id"], x))
             seen_spks.add(item["speaker_id"])
 
-    # Also build one 48 kHz 2-actor scene from OpenAIR Macbeth + Adult Female Speech (disjoint halves!)
-    sp48, _ = load_wav(oa / "adult_female_speech.wav", target_sr=48000, mono=True)
-    nz = np.where(np.abs(sp48) > 0.01 * np.max(np.abs(sp48)))[0]
-    sp48 = sp48[int(nz[0]) :] if nz.size > 0 else sp48
+    # Also build one 48 kHz 2-actor scene from disjoint CC-BY-4.0 LibriTTS-R speakers
     if split == "dev":
-        m_act, _ = load_wav(oa / "macbeth_1.wav", target_sr=48000, mono=True)
-        a_48 = sp48[: int(8 * 48000)]
+        raw_a, _ = load_wav(sp_dir / "libritts_dev_1673.wav", target_sr=48000, mono=True)
+        raw_b, _ = load_wav(sp_dir / "libritts_dev_251.wav", target_sr=48000, mono=True)
     else:
-        m_act, _ = load_wav(oa / "macbeth_2.wav", target_sr=48000, mono=True)
-        off = min(int(12 * 48000), max(0, sp48.size - int(8 * 48000)))
-        a_48 = sp48[off : off + int(8 * 48000)]
+        raw_a, _ = load_wav(sp_dir / "libritts_test_4446.wav", target_sr=48000, mono=True)
+        raw_b, _ = load_wav(sp_dir / "libritts_test_8455.wav", target_sr=48000, mono=True)
+    a_48 = _trim_active(raw_a, 48000, 8.0)
     a_48 = a_48 / (math.sqrt(float(np.mean(a_48 * a_48)) + 1e-18)) * 0.12
-    b_48 = _trim_active(m_act, 48000, 8.0)
+    b_48 = _trim_active(raw_b, 48000, 8.0)
     b_48 = b_48 / (math.sqrt(float(np.mean(b_48 * b_48)) + 1e-18)) * 0.12
 
     scenes: list[tuple[str, int, list[np.ndarray], list[list[tuple[float, float]]], list, np.ndarray]] = [

@@ -1,18 +1,20 @@
 {
   "cpp_unit": [
-    "OnlinePhaseAligner Boom+Lav: pol=-1 | gain 0.59 -> 2.76 dB | comb 3.97 -> 0.45 dB | delay=2.53ms (PASS)",
-    "OnlinePhaseAligner Azimuth: HF gain -0.09 -> 3.01 dB (PASS)"
+    "OnlinePhaseAligner Boom+Lav: pol=-1 | gain 0.59 -> 3.01 dB | comb 3.97 -> 0.01 dB | delay=2.57ms (PASS)",
+    "OnlinePhaseAligner Azimuth: HF gain -0.09 -> 3.01 dB (PASS)",
+    "OnlinePhaseAligner 26ms@48k: pol=-1 | delay=26.00ms | gain=3.01 dB (PASS)",
+    "C++ Offline -44ms & Uncorrelated Passthrough: pol=-1 d=-44.00ms gain=3.01dB | unc_diff=0.0e+00 (PASS)"
   ],
   "cpp_vs_python_offline_parity": {
     "ami_dynamic_16k_snr_db": 127.8,
     "ami_dynamic_16k_max_err": 1.641e-07,
-    "ami_dynamic_cpp_solve_ms": 83.91,
-    "azimuth_48k_snr_db": 127.6,
-    "azimuth_48k_max_err": 2.944e-07,
-    "azimuth_48k_cpp_solve_ms": 139.51
+    "ami_dynamic_cpp_solve_ms": 69.74,
+    "azimuth_48k_snr_db": 126.13,
+    "azimuth_48k_max_err": 2.948e-07,
+    "azimuth_48k_cpp_solve_ms": 106.36
   },
-  "clap_host_verify": "CLAP Host Verify: PDC=2480 | HF -0.24->2.30 dB | ARA2+Mono+CorruptState+CocoaGUI PASS (ARAFactory=Phase Match)",
-  "vst3_host_verify": "VST3 Host Verify vs CLAP: max_err=1.192e-07 | SNR=131.22 dB | setState/getState PASS",
+  "clap_host_verify": "CLAP Host Verify: PDC=2480 | HF 0.55->2.88 dB | ARA2+Mono+CorruptState+CocoaGUI PASS (ARAFactory=Phase Match)",
+  "vst3_host_verify": "VST3 Host Verify vs CLAP: max_err=1.192e-07 | SNR=129.89 dB | setState/getState PASS",
   "auv2_host_verify": "[clap-wrapper] auv2: Initialized 'com.lumonopolis.phase-match' / 'Phase Match' / '0.2.0'\nAUv2 Native CoreAudio Verify: params=8 | render=0 | ARA2=Phase Match (PASS)",
   "reaper": {
     "clap_indexed": true,
@@ -21,10 +23,10 @@
     "clap_render_sr": 48000,
     "clap_render_samples": 216000,
     "clap_pdc_lag_samples": -2480,
-    "clap_vs_direct_snr_db": 134.13,
+    "clap_vs_direct_snr_db": 133.23,
     "clap_vs_direct_max_err": 1.192e-07,
-    "azimuth_hf_before_db": -0.236,
-    "azimuth_hf_reaper_clap_db": 2.32,
+    "azimuth_hf_before_db": 0.553,
+    "azimuth_hf_reaper_clap_db": 2.874,
     "vst3_reaper_smoke_ok": true
   }
 }

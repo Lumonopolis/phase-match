@@ -339,7 +339,7 @@ function runSolve(recomputeDelay: boolean) {
   if (recomputeDelay || !state.staticTgt) {
     const fLo = state.mode === "azimuth" ? 200 : 150;
     const fHi = state.mode === "azimuth" ? Math.min(10000, state.sr * 0.44) : Math.min(4500, state.sr * 0.44);
-    const maxD = state.mode === "azimuth" ? 3.0 : 25.0;
+    const maxD = state.mode === "azimuth" ? 3.0 : 55.0;
     const st = staticGccPhatBaseline(state.ref, state.tgt, state.sr, maxD, fLo, fHi);
     state.staticTgt = st.aligned;
     state.staticDelayMs = st.delayMs;
